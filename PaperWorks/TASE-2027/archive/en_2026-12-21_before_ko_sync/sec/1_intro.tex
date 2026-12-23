@@ -1,0 +1,49 @@
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_intro_motivation.pdf}
+\caption{Ambiguity of a single observation and cues from other observations (MVTec AD~2, 2-shot).
+Locations where normal and defective patches score similarly in a single observation (layer 23 at resolution 1120, L23/1120) are fixed and measured separately in every other layer--resolution observation without fusion.
+(a, b) Single-observation scores and reference-normalized distance maps by resolution (region means) for a normal region N and a defective region D selected post hoc in Sheet metal \texttt{007\_shift\_2}; \emph{Raw / Q99} is the uncalibrated score divided by the 99th percentile of the normal test scores of the class.
+(c) Ratio of mean defect to mean normal score (D/N) at the fixed locations of all eight classes, per observation.}
+\label{fig:intro-ambiguity}
+\end{figure}
+
+\IEEEPARstart{M}{any} factories produce a wide variety of products in small batches and switch production lines frequently, which makes it difficult to collect enough defective samples for each product.
+Few-shot anomaly detection addresses this setting by localizing defects with only a few normal reference images.
+A widely used approach builds a memory bank of normal patch features from a frozen pretrained backbone~\cite{dinov2} and scores each test patch by its nearest-neighbor distance to the bank~\cite{patchcore,anomalydino,superad}, assuming that normal test patches lie close to the stored features.
+On real production lines, however, normal appearance varies with surface texture and small pose differences and also with acquisition conditions such as illumination drift, exposure changes, and specular reflections~\cite{aebad,mvtecad2}.
+A bank built from a few normal images cannot cover this variation, so unseen normal regions also receive large distances that can overlap with those of real defects.
+A single distance value then cannot tell whether a high score comes from a defect or from an unseen normal variation; we call this limitation \textit{High-Score Ambiguity (HSA)} (\cref{fig:intro-ambiguity}).
+HSA follows from the limited support, and acquisition shifts aggravate it because they raise the distances of normal regions further.
+Because raising the threshold to suppress false alarms also removes true defect regions, HSA degrades localization in the low false-positive-rate (low-FPR) regime~\cite{aupimo}.
+On MVTec AD~2, the subspace method~\cite{subspacead}, the best baseline under the regular condition, loses up to 10.73 percentage points (pp) of \AUPRO{} under shifted conditions, and single-resolution patch matching~\cite{patchcore,anomalydino,superad} remains weak in low-FPR localization under both conditions (\cref{tab:condition}).
+
+Mitigating HSA requires a cue that separates unseen normal variations from defects when both receive similar distances in one observation.
+\Cref{fig:intro-ambiguity} shows that other observations, that is, other combinations of backbone layer and input resolution, provide such cues.
+For normal and defective regions with similar reference scores, the defect response persists at a lower input resolution, whereas the response to normal variation drops sharply (\cref{fig:intro-ambiguity}b).
+Over locations pooled from all eight classes, normal and defective locations have nearly equal mean scores in the single observation ($D/N = 1.02$), and the mean defect score exceeds the mean normal score in all 11 other observations ($D/N = 1.12$--$1.49$, \cref{fig:intro-ambiguity}c).
+One possible explanation is that the observations emphasize different visual cues: deeper layers shift representations from local appearance toward global context~\cite{raghu2021vision,ranftl2021vision}, while input resolution dictates the effective receptive field per patch token~\cite{shi2024scaling,fu2024featup}.
+
+Motivated by this, we introduce \textit{observation expansion}, which matches each layer and resolution against its own memory bank.
+We do not concatenate them as in~\cite{patchcore}, because layers with larger distance scales would then dominate the nearest-neighbor search.
+Within each observation, a few support images raise two further issues.
+A rare pattern in one support image counts as much as a frequent one, so that a defect close to it can be hidden, and the support shows the product in few orientations, so that rotated normal parts receive large scores.
+\method{} therefore scores each patch by a saturated free energy over prototypes that keep the mass of the normal patterns, and it considers rotated support views at one shot or when a support-based gate opens at larger support sizes.
+Directly fusing the resulting scores poses two challenges: score scales differ across observations, and plain averaging dilutes defect responses that appear at only some resolutions.
+\method{} aligns the scales with the upper quantile (Q95) of cross-matching scores within the normal support, fuses layers asymmetrically around the deep layers, and weights the resolution scores at each pixel by their rank with non-parametric Rényi weights.
+
+\method{} achieves the highest \AUPRO{} among the compared few-shot methods across all 1--16-shot settings of MVTec AD~2 (57.15--61.83\% over three support splits).
+Its gain over the strongest baseline, SuperAD, is 5.94--10.84\,pp and is positive in all three support splits and in seven or eight of the eight classes at every support size.
+A module ablation on three datasets attributes the gain mainly to three components: on average, replacing the four resolutions by resolution 672 alone lowers \AUPRO{} by 3.30\,pp, replacing the free energy by the nearest distance by 1.33\,pp, and removing the rotated views by 1.35\,pp, whereas the effects of rank weighting and of the saturation of the energy depend on the dataset.
+On MVTec AD and VisA, \method{} ranks first or second in \AUPRO{} in all ten settings of a fixed support split.
+
+Our contributions are as follows:
+\begin{itemize}
+  \item We formulate HSA for few-shot anomaly localization and show that, for nearest-neighbor matching on MVTec AD~2, the support size affects low-FPR localization more than the acquisition condition does.
+  \item We propose \method{}, a training-free few-shot localization method that treats the layers and input resolutions of a frozen backbone as independent matching units for the same normal support, scores each patch by a saturated free energy over mass-preserving prototypes, and screens rotated support views using support and query misfits.
+  \item We give a score fusion rule with normal-referenced scale calibration, asymmetric layer weighting, and per-pixel rank aggregation over resolutions, whose hyperparameters are fixed for all datasets.
+  \item We evaluate the method over three support splits of MVTec AD~2 with paired class-level statistics, on MVTec AD and VisA, and with a module ablation over 35 classes of three datasets that separates the effects that hold across datasets from those that depend on the dataset.
+\end{itemize}

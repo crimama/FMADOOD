@@ -1,0 +1,13 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+To address the high-score ambiguity (HSA) that arises when industrial defects are localized with a few normal references, we proposed \method{}, which operates without additional training or test-time adaptation.
+In 12 layer--resolution observations, \method{} performs matching with a saturated free energy that reflects pattern frequency and with conditionally added rotated views, and it integrates the scores by Q95 calibration referenced to the normal support and by rank-weighted aggregation.
+On MVTec AD~2, the \AUPRO{} averaged over three splits was 5.94--10.84\,pp higher than that of SuperAD (1120) at 1--16 shots. The difference from SuperAD with matched input resolutions was 5.88\,pp at 2 shots and 3.51\,pp at 16 shots. On MPDD and BTAD, which were not used for development, the same configuration also achieved a higher \AUPRO{} than both SuperAD configurations.
+
+The 2-shot analysis on MVTec AD~2 showed that, even at locations where a single observation gave similar high scores to normal and defective pixels, other layers and resolutions retained cues that separate the two regions.
+Combining these cues improved the separability in the high-score band even when the reference observation was changed.
+Matching that reflects the pose and occurrence frequency of normal patterns also contributed to raising the detection rate of defective regions above that of a simple mean of the nearest distances of multiple observations.
+The effect of frequency-aware matching was most pronounced for small defects.
+
+Future work should mitigate the weakening of individual observation defect cues during integration, reduce reference construction cost, and develop methods that keep the false-alarm rate stable under changing imaging conditions.

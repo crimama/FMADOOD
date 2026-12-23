@@ -1,0 +1,18 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+In the experiments above, \method{} mitigated high-score ambiguity (HSA) and improved the defect localization performance.
+This section examines limitations not revealed by mean performance alone, focusing on per-pixel decision changes, detection performance by defect size, and operational constraints in practical deployment.
+
+Combining multiple observations better separates normal and defective pixels that were hard to distinguish in a single observation, but it can also weaken a defect response that was clear in a particular observation.
+For example, \method{} detected 61.62\% of the defective pixels missed by the reference observation (L23/1120) but missed 27.92\% of the defective pixels that the reference observation had detected (\cref{tab:hsa_reference}).
+At locations where the observations respond in opposite ways, it therefore remains a challenge to suppress the responses to normal variation while keeping the existing defect cues.
+
+The effect of the mass-weighted SFE, which reflects the occurrence frequency of normal patterns, differed with defect size.
+When the nearest distance was replaced with the SFE without pose-aware matching, both PRO and pixel recall increased for defects smaller than 0.01\% of the image area.
+For defects of 0.1\% or more, in contrast, PRO increased by 0.48\,pp, but pixel recall decreased by 0.64\,pp (\cref{fig:matching_sfe}(b)).
+Because PRO gives equal weight to each defective region, the mean detection rate can increase even when more pixels are missed in large defects.
+
+Two practical constraints also remain for industrial deployment.
+First, when illumination or exposure deviates from the training conditions, the image-level false-alarm rate at a fixed threshold increases substantially, requiring threshold recalibration with a few normal images after an imaging-condition change.
+Second, increasing the support size from 4 to 16 images extends the per-class preparation time for bank construction and LSO scale estimation from 64.92\,s to 280.21\,s (\cref{tab:timing}), so lines with very frequent product changeovers require offline pre-building or a capped support size.

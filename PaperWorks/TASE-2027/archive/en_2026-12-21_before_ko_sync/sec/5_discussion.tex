@@ -1,0 +1,32 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\method{} improves low-FPR localization on MVTec AD~2 without additional training, but the evidence has limits.
+
+\textit{What the gains consist of.}
+In all six ablation settings, \AUPRO{} falls when the four-resolution configuration is reduced to 672 alone, the free energy is replaced by nearest distance, or rotated support views are removed.
+The fusion rule contributes less, and its contribution depends on the dataset: rank weights raise \AUPRO{} on MVTec AD~2 and VisA and lower it on MVTec AD, and the component step raises \AUPRO{} on MVTec AD~2 but lowers it on MVTec AD and VisA.
+We keep one configuration for all datasets and present rank aggregation, the component step, and the saturation as choices that suit some datasets, not as components that every dataset requires.
+The ablation leaves the contribution of scale calibration unresolved. A direct test would set $c_m=1$ while retaining the fitted temperatures, pose offsets, and fusion weights; it would measure the effect of rescaling the energies before fusion.
+
+\textit{Dependence on the support.}
+Observation expansion cannot create unseen normal variation.
+With one or two normal images, the scores depend on the choice of support (\cref{sec:experiments:support1}), and the fixed split of the development experiments is a favorable draw at these support sizes.
+The calibrated score is a relative scale and not a decision threshold, so deployment requires setting the threshold for the target false-alarm rate, for example on additional defect-free images of the line.
+The reference scales and the temperatures of the free energy are estimated from the same few images.
+
+\textit{Acquisition shifts and other changes.}
+\method{} does not remove the effect of an acquisition shift: its difference between the regular and the shifted condition is similar to that of SuperAD, and its gain over the matching baselines is not larger under shifted conditions.
+Its robustness to sensor noise and focus errors has not been evaluated; the noise guard restricts the aggregation to the two lowest resolutions for noisy queries, but its effect has not been measured.
+
+\textit{Computational cost.}
+A query needs four forward passes, and an open class gate adds the rotated views of every support image to fitting.
+The recorded times come from mixed hardware with concurrent jobs and are not a controlled benchmark, and the peak memory has not been measured.
+Early rejection at low resolution may reduce the cost, although we have not evaluated it.
+
+\textit{Evaluation protocol.}
+The results of \method{} are development results: its parameters were selected on the fixed support split of the three datasets, with the test sets on which the fixed-split results and the module ablation are reported, and the sensitivity to these parameters has not been measured.
+One of the three support splits of MVTec AD~2 is this development split, and all three share the test set.
+MVTec AD~2 has eight classes, which limits the power of class-level tests: the advantage over SuperAD in \AUPRO{} is consistent across support splits and classes, but only one of the five support sizes remains significant after correction for multiple comparisons.
+The module ablation uses one support split and has no class-level intervals, and the comparisons on MVTec AD and VisA use a single support split.
+The compared methods also differ in backbone, numerical precision, number of input resolutions, and use of rotated support views, so the comparison is between complete methods and not between matched components.

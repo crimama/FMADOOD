@@ -1,0 +1,27 @@
+\begin{abstract}
+Nearest-neighbor matching against a memory bank of normal features is standard in industrial anomaly detection.
+With few reference images, the bank cannot cover normal variation, so unseen normal regions receive large distances, and a single score cannot tell a defect from normal variation.
+We call this limitation High-Score Ambiguity (HSA); acquisition shifts aggravate it.
+On MVTec AD~2, defects had higher mean scores in 11 other observations at locations selected for similar defect and normal scores in one observation.
+\method{} matches normal references independently at each layer and resolution of a frozen backbone and fuses scores with fixed parameters, without training or query-time adaptation.
+Each patch receives a saturated free-energy score over weighted support prototypes. Rotated views are candidates at one shot or when a support-based gate opens at larger support sizes.
+On MVTec AD~2 \texttt{test\_public}, \method{} leads the compared methods in mean \AUPRO{} (false-positive rates up to 5\%) by 5.94--10.84 percentage points across 1--16 shots. All three support splits share the test images used during parameter selection.
+On MVTec AD and VisA, it ranks first or second in all ten settings of the fixed development split.
+\end{abstract}
+
+\renewcommand{\abstractname}{Note to Practitioners}
+\begin{abstract}
+Production lines that change products frequently may have few defect-free images and no defect samples for a new product.
+\method{} needs only a few defect-free images of a new product and no training: the reference images are processed once with a pretrained vision backbone, which took from seconds to a few minutes on one graphics processor in our experiments, and each inspected image then yields a map of suspicious regions and one image-level score.
+The method targets the false alarms that arise when normal parts look different from the few references, for example because of surface texture, part orientation, or changes in illumination and exposure.
+It compares images at several scales and network depths and accounts for how common each matched pattern is. With one reference, it considers rotated copies. With multiple references, it first checks how well rotated copies match the other references.
+On controlled-acquisition benchmarks, \method{} ranked first or second for localization. On MVTec AD~2, at two and sixteen references, lighting and exposure shifts caused smaller localization losses for \method{} than for SubspaceAD, the strongest baseline under regular lighting.
+Set the alarm threshold for the target false-alarm rate using additional defect-free images from the line.
+On MVTec AD~2, the standard deviation of the eight-class mean \AUPRO{} across three reference draws was 2.69 percentage points with one reference and at most 0.68 with 4, 8, or 16 references.
+Each inspected image needs four passes through the backbone and took about 0.3--1.8\,s in our uncontrolled timing, which may be too slow for short cycle times without further engineering.
+Robustness to sensor noise and defocus and the transfer to other industrial domains have not been established.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Anomaly localization, few-shot anomaly detection, foundation model features, industrial inspection, memory-bank matching, multi-scale fusion.
+\end{IEEEkeywords}

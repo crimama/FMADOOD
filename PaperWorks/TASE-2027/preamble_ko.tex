@@ -1,0 +1,46 @@
+% Shared preamble of the Korean T-ASE manuscript and its supplementary material (LuaLaTeX).
+\usepackage{kotex}
+\setmainfont{TeX Gyre Termes}
+\setmainhangulfont{Noto Serif CJK KR}
+\setsanshangulfont{Noto Sans CJK KR}
+\setmonohangulfont{Noto Sans Mono CJK KR}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,array}
+\usepackage[hyphens]{url}
+\usepackage{stfloats}
+\usepackage{float}
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{알고리즘}
+\usepackage{xr-hyper}
+\usepackage[breaklinks,hidelinks]{hyperref}
+\usepackage[capitalize]{cleveref}
+\crefformat{section}{#2#1#3절}
+\Crefformat{section}{#2#1#3절}
+\crefformat{subsection}{#2#1#3절}
+\Crefformat{subsection}{#2#1#3절}
+\crefformat{subsubsection}{#2#1#3절}
+\Crefformat{subsubsection}{#2#1#3절}
+\crefformat{table}{표~#2#1#3}
+\Crefformat{table}{표~#2#1#3}
+\crefformat{figure}{그림~#2#1#3}
+\Crefformat{figure}{그림~#2#1#3}
+\crefformat{equation}{식~(#2#1#3)}
+\Crefformat{equation}{식~(#2#1#3)}
+\crefformat{algorithm}{알고리즘~#2#1#3}
+\Crefformat{algorithm}{알고리즘~#2#1#3}
+\renewcommand{\tablename}{표}
+\renewcommand{\figurename}{그림}
+\renewcommand{\abstractname}{초록}
+\renewcommand{\IEEEkeywordsname}{색인어}
+\renewcommand{\refname}{참고문헌}
+\newcommand{\method}{ScopeAD}
+\newcommand{\AUPRO}{\ensuremath{\mathrm{AUPRO}_{0.05}}}
+\newcommand{\pAUROC}{\ensuremath{\mathrm{pAUROC}_{0.05}}}
+\newcommand{\IAUROC}{\ensuremath{\mathrm{I\text{-}AUROC}}}
+\newcommand{\PAUROC}{\ensuremath{\mathrm{P\text{-}AUROC}}}
+\newcommand{\missing}{\textemdash}
+\setlength{\emergencystretch}{1em}
+

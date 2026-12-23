@@ -1,0 +1,22 @@
+\begin{abstract}
+Few-shot industrial anomaly localization locates defects using only a few normal images.
+However, when surface texture or pose differs from the references, normal regions can receive scores as high as defective ones, causing High-Score Ambiguity (HSA) in the high-score range.
+Because score differences between the same regions can widen across backbone layers or input resolutions, we define each layer--resolution combination as an observation and propose \method{}, which combines multiple observations without additional training or test-time adaptation.
+\method{} expands observations across three layers and four resolutions of a frozen backbone, conditionally adds rotated views, and selects views matching the query pose.
+In each observation, it scores patches via a saturated free energy reflecting normal-pattern occurrence frequency, aligns scales with the 95th percentile (Q95) of normal support scores, and integrates scores via asymmetric layer fusion and Rényi rank aggregation.
+On MVTec AD~2 \texttt{test\_public}, the three-split mean \AUPRO{} (false-positive rate up to 5\%) exceeded SuperAD (1120) by 5.94--10.84 percentage points (pp) at 1--16 shots and four-resolution SuperAD by 5.88 and 3.51\,pp at 2 and 16 shots, respectively.
+In a post hoc 2-shot analysis, observation expansion drove the mean high-score-band AUROC of a single observation (L23/1120) from 56.92\% to 83.56\%, and on held-out MPDD and BTAD, \method{} also achieved a higher mean \AUPRO{} than both SuperAD configurations.
+\end{abstract}
+
+\renewcommand{\abstractname}{Note to Practitioners}
+\begin{abstract}
+Production lines with frequent product changeovers often have few normal images and no defect samples for a new product.
+\method{} builds a reference once from a few normal images and, without additional training, outputs suspected defect regions and an anomaly score for each inspected image.
+By jointly accounting for normal-pattern occurrence frequency and product orientation across multiple resolutions and network depths, it reduces false alarms on normal parts caused by texture, pose, and illumination variations.
+On MVTec AD~2, with only 2 or 16 normal images, it maintained its low-FPR defect localization advantage even under changed illumination or exposure.
+However, because imaging-condition shifts can increase false alarms at an existing threshold, the threshold should be rechecked with normal images under the new conditions, and the per-product reference construction time (about 65--280\,s for 4--16 images) and per-image inference time (about 2.1--2.4\,s on a V100 GPU) should be weighed against inspection-line requirements.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Anomaly localization, few-shot anomaly detection, foundation model features, industrial inspection, memory-bank matching, multi-scale fusion.
+\end{IEEEkeywords}

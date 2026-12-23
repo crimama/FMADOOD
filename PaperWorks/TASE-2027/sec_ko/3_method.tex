@@ -1,0 +1,103 @@
+\section{방법}
+\label{sec:method}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_scopead_overview_submission.pdf}
+\caption{\method{}의 전체 개념도(MVTec AD~2 호두 클래스, 2-shot). 동결된 DINOv2 ViT-L/14 백본의 세 계층($l\in\{5,11,23\}$)과 네 해상도($r\in\{448,672,896,1120\}$)에서 12개 관측을 추출한다. Phase~1(관측 확장과 불확실성 제어)은 (a)~자세 게이트와 쿼리별 뷰 선별을 통해 자세 불확실성을 줄이고, (b)~질량 가중 프로토타입 기반 포화 자유 에너지(SFE)로 드문 정상 패턴과의 우연 매칭(빈도 불확실성)에 패널티를 부여해 관측별 점수 맵 $F_m$을 산출한다. Phase~2(척도 정렬과 정보 통합)는 (c)~정상 점수의 Q95로 관측별 척도를 정렬한 뒤, (d)~비대칭 계층 결합과 다중 해상도 순위 집계를 거쳐 최종 이상 맵 $A(x^q)$와 상위 $1\%$ 이미지 점수 $s(x^q)$를 얻는다.}
+\label{fig:method}
+\end{figure*}
+
+\method{}는 한 관측에서 비슷한 점수를 받은 정상 영역과 결함 영역을 구분하기 위해 같은 위치를 여러 계층과 해상도에서 비교한다(\cref{fig:method}). 먼저 각 관측에서 정상 패턴과의 일치 정도를 평가하고, 이어 관측마다 다른 점수의 크기와 공간적 특성을 고려해 하나의 이상 맵을 얻는다.
+
+\subsection{문제 설정과 전체 추론 과정}
+\label{sec:method:overview}
+
+정상 서포트 $\mathcal{S}=\{x_i^s\}_{i=1}^N$와 크기가 $H\times W$인 쿼리 이미지 $x^q$가 주어졌을 때, 목표는 픽셀별 이상 맵 $A(x^q)$과 이미지 전체의 이상 점수 $s(x^q)$를 구하는 것이다.
+동결된 사전학습 Vision Transformer(ViT)의 계층 $l\in\mathcal{L}=\{5,11,23\}$과 짧은 변 해상도 $r\in\mathcal{R}=\{448,672,896,1120\}$의 조합 $m=(l,r)$에서 추출한 패치 특징을 하나의 \textit{관측}이라 한다.
+같은 해상도의 세 계층은 $P\times P$ 패치의 위치 $p$를 공유한다. 이 위치의 $\ell_2$ 정규화 특징을 토큰 $f_m(x,p)$라 한다.
+
+정상 서포트로 관측별 메모리 뱅크와 거리 중앙값, 참조 척도를 한 번 구한 뒤 같은 제품의 모든 쿼리에 공통으로 활용한다. 매 쿼리 $x^q$($H\times W$)에 대해 Phase~1(\cref{sec:method:phase1})은 자세를 고려한 매칭과 SFE 점수화로 12개의 패치별 점수 맵 $\{F_m\}$을 생성하고, Phase~2(\cref{sec:method:phase2})는 관측별 척도 정렬과 계층·해상도 가중 통합을 거쳐 최종 이상 맵 $A(x^q)$와 이미지 점수 $s(x^q)$를 산출한다.
+
+\subsection{Phase~1: 관측 확장과 매칭 불확실성 제어}
+\label{sec:method:phase1}
+
+소수의 정상 서포트만 주어지면 단일 계층과 단일 해상도만으로는 정상 변동과 실제 결함을 안정적으로 구분하기 어렵다. 이를 보완하기 위해 첫 번째 단계(Phase~1)에서는 정상 서포트와 쿼리의 표현을 12개 관측으로 확장하고, 각 관측에서 독립적으로 정상 패턴과의 일치도를 평가해 관측별 점수 맵 $F_m$을 구한다. 기존처럼 여러 계층의 특징을 하나로 연결해 매칭하면~\cite{patchcore} 모든 계층이 단 하나의 이웃을 공유해야 하므로, 각 계층·해상도가 자신에게 가장 잘 맞는 정상 패치를 따로 선택할 수 없다. 이에 \method{}는 계층과 해상도의 조합마다 전용 메모리 뱅크 $B_m$을 두어 관측별로 이웃을 독립적으로 찾는다.
+
+이웃을 따로 찾더라도 서포트에 쿼리와 같은 자세가 없으면 정상 패치의 거리가 커질 수 있다. 회전 뷰를 추가하면 비교 가능한 자세가 늘어나지만, 결함과 우연히 닮은 패치가 이웃으로 선택될 가능성도 있다. 따라서 먼저 쿼리와 비교할 뷰를 선별하고, 그 안에서 가까운 이웃이 얼마나 자주 나타나는 정상 패턴을 대표하는지 평가한다(\cref{fig:method}(a), (b)).
+
+\textbf{관측별 독립 메모리 뱅크 구축.} 참조 이미지 $x$가 주어지면 네 해상도 $r\in\mathcal{R}$와 세 계층 $l\in\mathcal{L}$에서 토큰 $f_m(x,p)$를 추출해 각 관측 $m=(l,r)$의 전용 메모리 뱅크 $B_m$에 저장한다. 고해상도에서 뱅크 크기가 커지는 것을 제한하기 위해, 해상도 $r$의 패치 수 $T_r$이 상한 $M$을 넘으면 패치를 최대 $M$개 셀로 압축한다. 이때 세 계층의 결합 벡터 $[\tfrac12 f_{5,r};f_{11,r};f_{23,r}]$에 탐욕적 $k$-center 방식~\cite{patchcore}을 적용해 패치 위치를 셀 $C_k$로 한 번만 분할하고, 각 관측의 프로토타입 $u_{m,k}$는 해당 계층의 원래 특징 $f_m(x,p)$을 셀 내부에서 평균한 뒤 $\ell_2$ 정규화해 별도로 저장한다. 따라서 세 계층은 공간 분할 $\{C_k\}$만 공유할 뿐, 저장되는 프로토타입과 추론 시 최근접 이웃 탐색은 12개 관측에서 완전히 독립적으로 이루어진다.
+\begin{equation}
+  u_{m,k}=\frac{\sum_{p\in C_k}f_m(x,p)}{\bigl\|\sum_{p\in C_k}f_m(x,p)\bigr\|_2},\qquad
+  \bar\pi_k=\frac{|C_k|}{T_r}.
+  \label{eq:prototype}
+\end{equation}
+함께 저장하는 $\bar\pi_k$는 각 프로토타입이 대표하는 패치의 비율이며, $T_r\le M$이면 모든 패치를 개별 셀로 유지한다($|C_k|=1$).
+
+\textbf{자세를 고려한 회전 뷰 선별.} 회전 뷰의 추가와 매칭은 참조 구축 시의 클래스 게이트와 추론 시의 쿼리별 뷰 선별·거리 패널티로 수행한다(\cref{fig:method}(a)). 먼저 각 서포트 $x_i^s$에 반사 패딩을 적용하고 서포트마다 회전 각도를 엇갈리게 배치해 기본 뷰($v=0$)를 포함한 $V$개 후보 뷰 $x_{i,v}^s$를 만든다. 두 이미지 사이의 자세 차이는 전역 형상을 담으면서 계산량이 적은 기준 관측 $m_0=(23,448)$에서 한 번만 계산하며, 한 이미지의 각 토큰에서 다른 이미지의 가장 가까운 토큰까지의 평균 코사인 거리를 방향 불일치도 $\Delta(\cdot,\cdot)$로 삼는다.
+
+참조 구축 시에는 다른 서포트의 기본 뷰와 후보 뷰 $x_{i,v}^s$ 사이의 불일치도를 최대 네 장에 걸쳐 평균한 값으로 회전 허용 여부를 결정한다. 회전 뷰 중 하나라도 이 불일치도가 기본 뷰의 $\eta$배 이하이면 모든 서포트의 회전 뷰를 \cref{eq:prototype}의 방식으로 압축해 $B_m$에 추가하고, 그렇지 않으면 기본 뷰만 사용한다($N=1$은 회전 뷰를 허용). 추론 시 회전 뷰가 포함된 경우에는 기본 뷰를 유지하되, 쿼리 $x^q$와의 불일치도가 기본 뷰의 $(1+\eta_q)$배 이하인 뷰만 남긴다. 이어 선별된 회전 뷰에는 쿼리와 서포트 각각에서 기본 뷰를 초과한 불일치도 $e^q_{i,v}, e^s_{i,v}\ge 0$($N=1$이면 $e^s_{i,v}=0$)를 $\lambda_q, \lambda_s$로 가중합한 거리 패널티 $o_{m,i,v}$를 더한다. 관측 $m$의 정상 패치 최근접 거리 중앙값(자기 매칭 제외, \cref{sec:method:phase2})을 $\sigma_m$이라 할 때, 서포트 $i$의 뷰 $v$에 속한 프로토타입 $u_{m,k}$와의 매칭 거리 $\delta_{m,k}$와 최근접 거리 $d_m$은 다음과 같다.
+\begin{equation}
+\begin{aligned}
+  o_{m,i,v} &= \frac{\sigma_m}{\sigma_{m_0}}(\lambda_q e^q_{i,v}+\lambda_s e^s_{i,v}), \\
+  \delta_{m,k} &= \max\bigl\{1-f_m(x^q,p)^\top u_{m,k},\,0\bigr\} + o_{m,i,v}, \\
+  d_m &= \min_k \delta_{m,k}.
+\end{aligned}
+\label{eq:cosine-dist}
+\end{equation}
+기본 뷰 및 회전 뷰 미사용 시에는 $o_{m,i,0}=0$이며, 비율 $\sigma_m/\sigma_{m_0}$은 $m_0$에서 구한 패널티를 각 관측의 거리 규모에 맞춘다.
+
+\textbf{정상 패턴의 출현 빈도를 반영한 점수화.} 마지막으로 뱅크 구축 시 각 프로토타입과 함께 저장해 둔 패치 비율 $\bar\pi_k$(\cref{eq:prototype})를 선별된 뷰에 맞게 정규화해 질량 $\pi_k$로 변환하고, 이를 앞서 구한 매칭 거리 $\delta_{m,k}$와 결합해 관측별 점수 맵 $F_m$을 계산한다(\cref{fig:method}(b)). $N\ge2$에서는 매칭에 사용하는 서포트 수를 $n_s$(추론 시 $N$, \cref{sec:method:phase2}의 출처 제외 보정 시 $N-1$)로 두고 각 뷰의 총질량을 $1/n_s$로 맞추어 $\pi_k=\bar\pi_k/n_s$로 정한다. 따라서 여러 뷰에서 반복되는 정상 패턴은 그 기여가 누적된다. 반면 모든 뷰가 한 이미지에서 나오는 $N=1$에서는 기본 뷰를 포함한 선별된 뷰 수로 $\bar\pi_k$를 나누어 전체 질량의 합을 1로 맞춘다.
+
+이어 최근접 이웃과의 거리 차이 $\delta_{m,k}-d_m$이 작을수록 주변 프로토타입의 질량 $\pi_k$를 크게 합산해 각 쿼리 토큰의 국소 정상 질량 $\rho_m$을 계산한다.
+\begin{equation}
+  \log\rho_m(x^q,p) = \log\sum_k \pi_k \exp\!\left(-\frac{\delta_{m,k}-d_m}{\tau_m}\right).
+  \label{eq:local-normal-mass}
+\end{equation}
+여기서 온도 $\tau_m=\max\{\beta\sigma_m,10^{-4}\}$는 거리 차이에 따른 가중치 감쇠 폭을 결정한다. 마지막으로 포화 기준 $\rho_0$보다 국소 정상 질량이 낮을 때만 최근접 거리 $d_m$에 패널티를 더하는 포화 자유 에너지(saturated free energy, SFE)를 계산한다.
+\begin{equation}
+  F_m(x^q,p) = d_m + \tau_m\max\bigl\{0,\log\rho_0-\log\rho_m\bigr\}.
+  \label{eq:energy}
+\end{equation}
+$\rho_m\ge\rho_0$이면 $F_m=d_m$으로 유지되고, $\rho_m<\rho_0$일수록 같은 최근접 거리에서도 더 높은 점수가 부여된다. 이 계산을 쿼리의 모든 패치 위치 $p$와 12개 관측($m\in\mathcal{L}\times\mathcal{R}$)에서 독립적으로 수행하면, Phase~1의 출력으로 각 해상도 $r$의 패치 격자 위에 정의된 12개의 관측별 점수 맵 $\{F_m\}$이 생성된다.
+
+\subsection{Phase~2: 관측별 척도 정렬과 계층·해상도별 가중 통합}
+\label{sec:method:phase2}
+
+Phase~1에서 얻은 12개의 관측별 점수 맵 $\{F_m\}$은 계층과 해상도에 따라 정상 점수 분포의 크기와 퍼짐 정도가 다르므로, 보정 없이 결합하면 정상 변동에 민감한 일부 관측이 전체 결과를 좌우하게 된다. 또한 같은 해상도 내에서도 얕은 계층은 미세 질감에, 깊은 계층은 전역 문맥에 민감하며, 결함이 두드러지는 해상도 역시 위치마다 달라 단순 평균은 국소 결함 반응을 희석하고 최댓값은 단일 해상도의 오탐에 취약하다. 이에 Phase~2에서는 (1)~정상 점수의 상위 5\% 수준으로 관측별 척도를 정렬한 뒤, (2)~계층별 고정 가중치와 해상도별 순위 가중치로 12개 맵을 하나로 통합해 최종 이상 맵과 이미지 점수를 산출한다(\cref{fig:method}(c), (d)).
+
+\textbf{정상 점수에 따른 척도 정렬.} 참조 구축 단계에서 자기 매칭을 배제한 정상 서포트의 SFE 점수 분포 $D_m$을 수집한다. $N>1$이면 각 서포트 기본 뷰를 쿼리로 삼아 해당 이미지의 모든 뷰를 제외한 뱅크 $B_m^{\setminus i}$에서 Phase~1과 동일하게 SFE 점수를 계산한다(출처 제외, Leave-Source-Out). $N=1$이면 단일 서포트 기본 뷰의 각 패치에서 패치 격자 짧은 변 기준 반경 0.1 이내의 이웃 패치를 제외하고 나머지 패치에 균등 질량을 부여해 SFE 점수를 계산한다(이웃 제외, Leave-Neighborhood-Out). 이어 $D_m$의 95백분위수(Q95)를 참조 척도 $c_m$으로 정해 추론 시 각 관측 맵을 정규화한다.
+\begin{equation}
+  c_m = \max\{\mathcal{Q}_{0.95}(D_m),\epsilon\}, \quad z_m(x^q, p) = \frac{F_m(x^q, p)}{c_m}.
+  \label{eq:scale-cm}
+\end{equation}
+여기서 $\epsilon$은 수치 안정성을 위한 하한이며, $z_m=1$은 각 관측의 정상 상위 5\% 척도 기준을 뜻한다(결함 판정 임계값과는 구별된다).
+
+% IEEEtran 2단 규칙상 table*는 다음 페이지 상단에 배치되므로, 5페이지(4절 시작) 상단 배치를 위해 4페이지 위치에 둔다.
+\begin{table*}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{MVTec AD~2 \texttt{test\_public}의 성능(\%, 세 서포트 분할의 평균 $\pm$ 표본 표준편차). 굵은 글씨와 밑줄은 각각 1위와 2위다. $\dagger$: 입력 해상도 224.}
+\label{tab:mvtec_ad2_fewshot}
+\input{tables_ko/ad2_main}
+\end{table*}
+
+\textbf{계층별 고정 가중치와 해상도별 순위 가중치.} 정렬된 12개 맵 $\{z_{l,r}\}$은 계층 결합(12개 $\to$ 4개)과 해상도 순위 집계(4개 $\to$ 1개)를 거쳐 통합 맵 $A_{\mathrm{agg}}$로 축소된다. 먼저 같은 해상도 $r$에서 패치 격자를 공유하는 세 계층을 두 깊은 계층 평균과 얕은 계층의 가중합 $S_r=\lambda z_{5,r}+\tfrac12(z_{11,r}+z_{23,r})$으로 결합한다. 이어 패치 격자 크기가 다른 $R$개 해상도 맵 $\{S_r\}$을 모두 원본 크기 $H\times W$로 쌍선형 보간한 뒤, 원본 이미지의 각 픽셀 위치 $p$에서 해상도별 점수를 오름차순으로 정렬해 $S_{(1)}(x^q,p)\le\cdots\le S_{(R)}(x^q,p)$로 둔다. 최종 통합 맵은 Rényi 조화합~\cite{renyi1953order}을 정규화한 순위 가중치 $w_k$를 적용하는 픽셀별 순서 가중 평균(OWA)~\cite{yager1988owa}으로 계산한다.
+\begin{equation}
+  \begin{aligned}
+    a_k &= \sum_{j=1}^{k} \frac{1}{R-j+1}, \qquad w_k = \frac{a_k}{\sum_{j=1}^R a_j}, \\
+    A_{\mathrm{agg}}(x^q,p) &= \sum_{k=1}^R w_k \, S_{(k)}(x^q,p).
+  \end{aligned}
+  \label{eq:scale-renyi-mean}
+\end{equation}
+$R=4$이면 순위별 가중치는 $(\tfrac{1}{16},\tfrac{7}{48},\tfrac{13}{48},\tfrac{25}{48})$이며, 픽셀마다 가장 높은 점수를 낸 해상도에 약 절반($25/48$)의 가중치가 부여된다.
+
+\textbf{이상 맵과 이미지 점수.} \cref{eq:scale-renyi-mean}의 통합 맵 $A_{\mathrm{agg}}(x^q)$가 $H\times W$ 최종 이상 맵 $A(x^q)$이 되며, 이미지 점수 $s(x^q)$는 $A(x^q)$의 상위 $1\%$ 픽셀 점수를 평균해 산출한다. Phase~1과 Phase~2를 거치는 전체 추론 흐름은 다음과 같이 요약된다.
+\[
+\begin{aligned}
+  x^q &\xrightarrow{\text{회전 뷰 선별}} \{\delta_{m,k}\} \xrightarrow{\text{출현 빈도 점수화}} \{F_m\}_{12} \\
+      &\xrightarrow{\text{Q95 척도 정렬}} \{z_m\}_{12} \xrightarrow{\text{계층 결합}} \{S_r\}_{4} \\
+      &\xrightarrow{\text{해상도 순위 집계}} A(x^q) \xrightarrow{\text{상위 1\% 평균}} s(x^q).
+\end{aligned}
+\]

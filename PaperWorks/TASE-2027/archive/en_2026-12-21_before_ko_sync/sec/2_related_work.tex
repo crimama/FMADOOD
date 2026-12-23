@@ -1,0 +1,34 @@
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Reference Matching in Few-Shot Anomaly Detection}
+\label{sec:related:matching}
+
+Industrial anomaly detection models normal appearance with patch distributions~\cite{padim}, teacher--student feature discrepancies~\cite{rd4ad}, or discriminative embeddings learned from simulated defects~\cite{draem}. Few-shot anomaly detection instead localizes defects from a small set of normal reference images.
+To compensate for the limited references, prior work learns geometric alignment between images~\cite{regad} or uses vision--language priors to separate normal and anomalous patterns~\cite{winclip,promptad}; other methods meta-learn comparison rules or prompts on auxiliary data~\cite{inctrl,anomalyclip} or compare unlabeled test images with one another~\cite{musc}.
+Methods that, like ours, use only a few normal images and frozen pretrained features measure the deviation by nearest-neighbor distance~\cite{patchcore,anomalydino,superad}, reconstruction error~\cite{fastrecon}, or subspace projection distance~\cite{subspacead}.
+Patch matching on frozen features applies to new products without training~\cite{anomalydino,superad}, and a recent MVTec AD~2 study~\cite{fewshotad2baseline} analyzed how it depends on the layer and the support size at a fixed resolution.
+Matching at a single resolution, however, is vulnerable to HSA when unseen normal variations coincide with defects of various sizes; \method{} extends the matching units to both layers and resolutions.
+
+Three design choices within a matching unit have precedents.
+Nearest-neighbor distances and logit free energy both serve as out-of-distribution scores~\cite{sun2022knn,liu2020energy}; \method{} applies a saturated free energy to the distances between a query patch and weighted support prototypes and trains no density model.
+PatchCore~\cite{patchcore} reduces its memory bank with a greedy coreset, which keeps rare patterns but not how often each pattern occurs; \method{} places its prototypes with the same greedy selection and additionally stores the share of support tokens that each prototype represents.
+Rotated copies of the references extend a small support: AnomalyDINO~\cite{anomalydino} adds them by default and omits them when the products are known to appear aligned, and SubspaceAD~\cite{subspacead} fits its subspace to 30 randomly rotated views of each normal image.
+\method{} decides from the support alone whether rotated views are added and penalizes each view by its misfit to the query and to the other support images.
+
+\subsection{Multi-Scale Observations and Score Fusion}
+\label{sec:related:fusion}
+
+Multi-layer and multi-resolution features provide cues from local texture to global context: DPT~\cite{ranftl2021vision} assembles multi-layer ViT features for dense prediction, and S$^2$~\cite{shi2024scaling} extends a frozen backbone with multi-resolution inputs.
+In anomaly detection, multi-layer features are concatenated and matched in one space~\cite{patchcore} or scored per layer and then combined~\cite{superad,freepatch}; FreePatch~\cite{freepatch} normalizes convolutional layer scores at a single resolution with normal statistics before combining them.
+Expanding both the layers and the resolutions of a fixed-patch ViT, however, requires aligning the baseline score scales of all observations, and even after alignment, uniform averaging can dilute defect responses concentrated at particular resolutions.
+\method{} aligns all scales with an upper quantile of support cross-matching scores and integrates the resolutions with per-pixel rank weights of the ordered-weighted-averaging form~\cite{yager1988owa} (\cref{sec:method:fusion,sec:method:aggregation}).
+
+\subsection{Acquisition Shifts and Low-FPR Localization}
+\label{sec:related:shift}
+
+Changes in the normal distribution can lead to false alarms in anomaly detection~\cite{cao2023shift}. In industrial inspection, acquisition shifts can increase the matching distance of defect-free regions.
+AeBAD~\cite{aebad} introduces background and illumination changes within the production process, and MVTec AD~2~\cite{mvtecad2} adds extreme lighting and exposure conditions absent from the training data.
+Because a few-shot support cannot cover such changes, an evaluation must show how much the raised normal scores reduce defect detection at low false-alarm rates.
+Standard AUROC summarizes the entire FPR range and reveals little about this regime, whereas AUPIMO~\cite{aupimo} and \AUPRO{} restricted to low FPR measure it directly.
+We therefore compare low-FPR localization on MVTec AD~2 under few-shot support and acquisition shifts.

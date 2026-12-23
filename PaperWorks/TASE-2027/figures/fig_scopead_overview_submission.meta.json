@@ -1,0 +1,123 @@
+{
+  "method": "ScopeAD",
+  "method_source": "sec_ko/3_method.tex",
+  "generator": "draw_overview_submission.py",
+  "width_inches": 7.222222222222222,
+  "height_inches": 3.388888888888889,
+  "minimum_text_size_pt": 7.4,
+  "design": "normal reference fitting; 12 to 4 to 1 query maps; pixel and image outputs",
+  "display_points": {
+    "P": {
+      "xy_display": [
+        131,
+        373
+      ],
+      "resolution_order_low_to_high": [
+        1120,
+        896,
+        448,
+        672
+      ],
+      "scores": [
+        1.6892653703689575,
+        1.8191864490509033,
+        1.0746105909347534,
+        1.0622789859771729
+      ],
+      "rank_weights": [
+        0.2708333333333333,
+        0.5208333333333334,
+        0.14583333333333334,
+        0.0625
+      ]
+    },
+    "Q": {
+      "xy_display": [
+        274,
+        203
+      ],
+      "resolution_order_low_to_high": [
+        448,
+        896,
+        672,
+        1120
+      ],
+      "scores": [
+        1.0023001432418823,
+        1.2335673570632935,
+        1.1660399436950684,
+        1.606147050857544
+      ],
+      "rank_weights": [
+        0.0625,
+        0.2708333333333333,
+        0.14583333333333334,
+        0.5208333333333334
+      ]
+    }
+  },
+  "display_hw": [
+    502,
+    600
+  ],
+  "layers": [
+    5,
+    11,
+    23
+  ],
+  "scales": [
+    448,
+    672,
+    896,
+    1120
+  ],
+  "bank_count": 12,
+  "calibration": "Normal SFE Q95 per bank; LSO for N>1 and LNO for N=1",
+  "font": "Times New Roman",
+  "layer_weights": {
+    "5": 0.125,
+    "11": 0.5,
+    "23": 0.5
+  },
+  "aggregation_order": "layer fusion -> bilinear resize -> pixelwise ascending sort -> rank-weighted sum",
+  "scale_rank_weights": [
+    0.0625,
+    0.14583333333333334,
+    0.2708333333333333,
+    0.5208333333333334
+  ],
+  "output": "A_raw -> Q99 8-connected component maxima -> A_final -> top-1% mean",
+  "score_source": "Rank examples from displayed S_r grids; no new inference",
+  "ground_truth_use": "none",
+  "display_range": [
+    0,
+    2.0
+  ],
+  "layer_maps_and_histogram": "schematic grid; L11 and L23, 672 px, empirical profiles normalized by peak",
+  "illustrations": "support fan angles, patch grids, prototype areas and SFE distances are schematic",
+  "evidence": {
+    "dataset": "MVTec AD 2",
+    "class": "walnuts",
+    "shots": 2,
+    "seed": 0,
+    "support_files": [
+      "129_regular.png",
+      "266_regular.png"
+    ],
+    "query": "/home/hun/Volume/DATA/mvtec_ad_2/walnuts/test_public/bad/006_shift_2.png",
+    "native_hw": [
+      2048,
+      2448
+    ],
+    "image_score": 2.0942883491516113,
+    "rot_gate_open": true,
+    "active_rot_views_per_source": [
+      7,
+      7
+    ]
+  },
+  "source_sha256": {
+    "walnuts_s02_006_shift_2_cache.npz": "ecef8ef1d43cd635c686ee012112f995589d56150c7b67ba2874c278dac1ed88",
+    "walnuts_s02_006_shift_2_stats.json": "1c4d0a2a7cd90967780127bdc5e93463a5292c8311dc3824efaa02b3e5fee42d"
+  }
+}

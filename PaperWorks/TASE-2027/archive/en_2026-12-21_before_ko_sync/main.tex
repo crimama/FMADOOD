@@ -1,0 +1,30 @@
+% ScopeAD, IEEE Transactions on Automation Science and Engineering (regular paper).
+% Build: make   (runs build_pdf.sh, which builds main.pdf and supplementary.pdf)
+% Class: IEEEtran V1.8b (bundled). See CHANGES.md for the items the authors must fill.
+\documentclass[journal]{IEEEtran}
+\input{preamble}
+\externaldocument[S-]{supplementary}
+
+\begin{document}
+
+\title{ScopeAD: Observation Expansion and Support-Referenced Fusion for Few-Shot Industrial Anomaly Localization}
+
+\author{}
+
+\markboth{IEEE Transactions on Automation Science and Engineering}{ScopeAD for Few-Shot Industrial Anomaly Localization}
+
+\maketitle
+
+\input{sec/0_abstract}
+\input{sec/1_intro}
+\input{sec/2_related_work}
+\input{sec/3_method}
+\input{sec/4_experiments}
+\input{sec/5_discussion}
+\input{sec/6_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{IEEEabrv,main}
+
+
+\end{document}

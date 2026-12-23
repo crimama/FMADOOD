@@ -1,0 +1,27 @@
+{
+  "figure": "ScopeAD Main Overview (Minimalist pure-white 4-module architecture, Times New Roman)",
+  "font": "Times New Roman (100% embedded TrueType)",
+  "background": "pure white (#FFFFFF), no panel fills",
+  "width_pt": 515.5,
+  "height_pt": 240.0,
+  "data_provenance": {
+    "dataset": "MVTec AD 2",
+    "class": "walnuts",
+    "shots": 2,
+    "seed": 0,
+    "query": "/home/hun/Volume/DATA/mvtec_ad_2/walnuts/test_public/bad/006_shift_2.png",
+    "marked_pixel_native_xy": [
+      534,
+      1522
+    ],
+    "pixel_S": {
+      "448": 1.6612358093261719,
+      "672": 1.7624597549438477,
+      "896": 0.9962640404701233,
+      "1120": 0.9565468430519104
+    },
+    "pixel_renyi_pre_fill": 1.5729385043183963,
+    "pixel_mean_pre_fill": 1.3441266119480133,
+    "image_score": 2.0942883491516113
+  }
+}

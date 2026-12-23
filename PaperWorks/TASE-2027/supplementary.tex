@@ -1,0 +1,329 @@
+% Supplementary material of the T-ASE manuscript (separate PDF). Build: make
+\documentclass[journal,onecolumn]{IEEEtran}
+\input{preamble}
+\usepackage{float}
+\usepackage{adjustbox}
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Algorithm}
+\externaldocument[M-]{main}
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thesectiondis}{S\arabic{section}.}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsectiondis}{\thesection.\arabic{subsection}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thealgorithm}{S\arabic{algorithm}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\newcommand{\mainref}[1]{\ref{M-#1}}
+
+\begin{document}
+
+\title{Supplementary Material for \\ ScopeAD: Observation Expansion and Support-Referenced Fusion for Few-Shot Industrial Anomaly Localization}
+\author{}
+\markboth{Supplementary Material}{Supplementary Material}
+\maketitle
+
+This document complements the main paper.
+\Cref{sec:supp:procedure} lists the notation, the complete procedure, and the cost of each step.
+\Cref{sec:supp:details} gives the implementation and evaluation details.
+\Cref{sec:supp:ad2,sec:supp:standard,sec:supp:module} report the additional results that the main paper refers to.
+Equation and table numbers without the prefix S refer to the main paper.
+
+\section{Notation, Procedure, and Complexity}
+\label{sec:supp:procedure}
+
+\Cref{tab:notation} lists the symbols of the method, and \cref{alg:scopead} summarizes its two phases.
+Fitting uses only the normal support, and inference uses only the fitted banks, pose statistics, and reference scales; neither phase updates the backbone.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Notation of the Main Paper. Numbers in Parentheses Are Equations of the Main Paper.}
+\label{tab:notation}
+\input{tables/notation}
+\end{table}
+
+\input{tables/algorithm}
+
+Let $T_r$ denote the number of patch tokens of an image at resolution $r$ and $C$ the feature dimension.
+With a patch size of 14, a square image yields $T_r = (r/14)^2$ tokens, that is, 1{,}024, 2{,}304, 4{,}096, and 6{,}400 tokens for $r = 448$, 672, 896, and 1120; non-square images yield proportionally more.
+
+\textit{Memory.}
+Per layer and resolution, each support image contributes $\min\{T_r, M\}$ canonical prototypes; for square images, these are 7{,}168 prototypes per layer over the four resolutions.
+The canonical banks therefore hold $|\mathcal{L}| \cdot 7{,}168\, N = 21{,}504\, N$ prototypes in total, or 344{,}064 for $N=16$.
+If the gate is open, the $V-1$ rotated views add at most $(V-1) \sum_r \min\{T_r, 256\} = 7{,}168$ prototypes per layer and support image (14{,}336 for $N=1$, where a view keeps 512 prototypes).
+Compression thus caps the bank at high resolutions, where an uncompressed bank would grow with $T_r$.
+
+\textit{Fitting.}
+Fitting needs $NR$ backbone forward passes for the canonical views and $NV$ passes at $r_0$ for the pose statistics; an open gate adds $N(V-1)R$ passes for the rotated views.
+The $k$-center partition costs $O(T_r M C)$ per image, view, and resolution, and LSO evaluates the energy of the $N T_r$ support tokens against banks of $O(NM)$ prototypes, which costs $O(N^2 T_r M C)$ per unit.
+
+\textit{Inference.}
+A query needs $R$ backbone forward passes, one per resolution, each of which yields the tokens of all layers; the pose statistics reuse the tokens at $r_0$.
+The energy of (\mainref{eq:energy}) requires the distances to all prototypes of the bank, as exhaustive nearest-neighbor search does, plus one log-sum-exp; it costs $O(T_r |B_m| C)$ per unit, hence $O\bigl(|\mathcal{L}| \, C \sum_{r \in \mathcal{R}} T_r |B_{\cdot,r}|\bigr)$ in total, and the per-pixel sorting of $R$ scores adds $O(HW \, R \log R)$.
+The three additional forward passes together process 1.16 times as many tokens as the pass at the highest resolution.
+\Cref{sec:supp:timing} reports the recorded fitting and query times; the peak memory was not recorded.
+
+\section{Implementation and Evaluation Details}
+\label{sec:supp:details}
+
+\subsection{Hyperparameters}
+
+\Cref{tab:hyperparameters} lists all fixed values of \method{}.
+The same values are used for all classes, datasets, and support sizes; no value is tuned per class.
+The reference quantile $q$ and the shallow-layer weight $\lambda$ were set on the fixed support split of MVTec AD~2 \texttt{test\_public} at an earlier stage of development, when the patches were scored by the nearest distance, and were kept unchanged.
+The matching and pose parameters were selected afterwards on the fixed support split of MVTec AD~2, MVTec AD, and VisA.
+The test sets of the three datasets were thus reused during development, and all results on the fixed split are development results.
+The backbone is a frozen DINOv2 ViT-L/14 with FP16 inference; the layers 5, 11, and 23 are zero-based block indices, that is, the outputs of the 6th, 12th, and 24th transformer blocks.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Fixed Hyperparameters of \method{}.}
+\label{tab:hyperparameters}
+\begin{tabular}{l l}
+\toprule
+Quantity & Value \\
+\midrule
+Layers $\mathcal{L}$ and resolutions $\mathcal{R}$ & $\{5, 11, 23\}$; $\{448, 672, 896, 1120\}$ \\
+Prototypes $M$ per support image and resolution & 2{,}048 (rotated view: 256; 512 for $N=1$) \\
+Shallow-layer coefficient in the clustering descriptor & $1/2$ \\
+Temperature factor $\beta$, saturation level $\rho_0$ & 0.28, 0.01 \\
+Views $V$, gate ratio $\eta$ & 8, 1.35 \\
+Misfit weights $\lambda_q$, $\lambda_s$; view test & 0.25, 1.2; excess query misfit $\le 0.4\,\Delta^{q}_{i,0}$ \\
+Excluded neighborhood of LNO & radius 0.1 in units of the shorter grid side \\
+Reference quantile $q$, floor $\epsilon$ & 0.95, $10^{-4}$ \\
+Shallow-layer weight $\lambda$ & 0.125 \\
+Rank weights $w$ & $(\tfrac{1}{16}, \tfrac{7}{48}, \tfrac{13}{48}, \tfrac{25}{48})$ \\
+Component step & pixels at or above the 99th percentile \\
+Noise guard & query noise above 9 times the support median \\
+Image-level score & mean of the top 1\% pixels \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baselines}
+
+PatchCore~\cite{patchcore}, SuperAD~\cite{superad}, AnomalyDINO~\cite{anomalydino}, FastRecon~\cite{fastrecon}, RAD~\cite{rad}, and SubspaceAD~\cite{subspacead} are evaluated with the support splits and the evaluation protocol of \method{} at resolution 1120 (FP32) and with their reported configurations; RegAD~\cite{regad} uses its official ResNet-18 spatial transformer network at resolution 224.
+On MVTec AD~2, PatchCore, AnomalyDINO, and SuperAD use the DINOv2 ViT-L/14 backbone of \method{}, whereas FastRecon, RAD, and SubspaceAD use ResNet-50, DINOv3 ViT-B/16, and DINOv2-with-registers ViT-g/14, respectively.
+PatchCore and SuperAD use layers $\{5, 11, 17, 23\}$, and AnomalyDINO uses layer 23; FastRecon is our reimplementation of its ResNet-50 configuration with a changed input resolution.
+
+\subsection{Support Splits}
+
+MVTec AD~2 is evaluated on three support splits that all methods share; the fixed split (seed 0) is one of them and is the only one that was used during the development of \method{}.
+MVTec AD and VisA are compared on one fixed support split.
+The module ablation uses the fixed split of each dataset.
+The saturation comparison (\cref{sec:supp:module}) additionally uses two random support draws per dataset; on MVTec AD~2 these draws differ from the other two splits of the main comparison at 1--8 shots and coincide with them at 16 shots.
+
+\subsection{Statistical Procedures}
+
+All statistical analyses use the class as the unit of analysis, because the classes differ more from one another than the support splits of one class do, and because pixels and images of one class share the same support.
+The analyses reuse the per-class results of the reported runs; they are post-hoc analyses and were not planned before the evaluation.
+
+\textit{Comparisons over three support splits} (\cref{tab:paired_full}).
+For each class and support split we compute the paired difference between two methods that use the same support.
+The 95\% confidence interval of the mean difference comes from a two-level bootstrap with 20{,}000 resamples: the eight classes are resampled with replacement, and within each resampled class the three splits are resampled with replacement.
+The test is the exact two-sided Wilcoxon signed-rank test on the eight class-level differences, each averaged over the splits.
+With eight classes, the smallest attainable $p$-value of this test is $2/2^8 = 0.008$.
+The Holm procedure~\cite{holm1979simple} adjusts the $p$-values over the five support sizes of one metric.
+
+\textit{Ranking of all methods} (\cref{tab:friedman}).
+Following~\cite{demsar2006statistical}, the seven methods with per-class results are ranked within each class, and the Friedman test examines whether the average ranks differ; RegAD, which is lowest in every setting, is omitted.
+Two methods differ at level $\alpha$ by the Nemenyi criterion if their average ranks differ by at least $q_\alpha\sqrt{k(k+1)/(6n)}$; with $k=7$ methods, $n=8$ classes, and $q_{0.05}=2.949$, this critical difference is 3.19.
+
+\textit{Support size and acquisition condition} (\cref{tab:support_vs_shift}).
+For each class we fit the per-condition \AUPRO{}, averaged over the regular and shifted conditions and over the support splits, as a linear function of $\log_2 N$; the slope is the gain per doubling of the support.
+The second quantity is the difference between the regular and the shifted condition, averaged over the five support sizes.
+The intervals come from a bootstrap over the eight classes with 20{,}000 resamples.
+
+\subsection{Configurations of the Module Ablation}
+
+Each row of Table~\mainref{tab:module_ablation} changes one module of \method{} and keeps everything else.
+\textit{Single resolution}: only the resolution 672 is used, so no aggregation over resolutions takes place.
+\textit{$d_m$ in place of $F_m$}: the patch score is the nearest distance to the same prototypes and views.
+\textit{No saturation}: use the unsaturated branch $F_m=\max\{0,d_m-\tau_m\log\rho_m\}$ with the same active-view weights ($\rho_0=1$).
+\textit{Uniform masses}: every prototype of a bank has the same mass.
+\textit{No compression}: all support tokens are kept, each with equal mass.
+\textit{No rotated views}: only the canonical views enter the banks.
+\textit{No pose offset or view test}: all rotated views enter with zero offset.
+\textit{Gate always open}: the rotated views are added for every class; at 1-shot this is the default.
+\textit{No shallow layer}: $\lambda = 0$.
+\textit{No component step}: the aggregated map is used without the component step.
+\textit{Mean aggregation}: the mean over the resolutions replaces the rank weights.
+All configurations were run from one code snapshot, except the row with mean aggregation, which was rerun after a correction of its scoring path.
+The reference row was rerun in this snapshot; it differs from the earlier runs of \cref{tab:fixed_split} by at most 0.09\,pp in \AUPRO{} (60.23\% against 60.14\% at 1-shot on MVTec AD~2).
+
+\section{Additional Results on MVTec AD~2}
+\label{sec:supp:ad2}
+
+\subsection{Paired Statistics and Ranks}
+
+\Cref{tab:paired_full} extends the paired comparison with SuperAD to all three metrics.
+For \AUPRO{}, the intervals exclude zero at every support size.
+For \IAUROC{}, they also exclude zero at every support size, and the 4-shot difference remains below 0.05 after the Holm adjustment.
+For \pAUROC{}, the differences are positive in all splits, but the interval at 16 shots includes zero and no test remains below 0.05 after the adjustment.
+\Cref{tab:friedman} gives the average ranks.
+By the Nemenyi criterion, \method{} differs from RAD and FastRecon at every support size and from AnomalyDINO at 2--16 shots, but not from SuperAD, PatchCore, or SubspaceAD; the ranking of the three strongest baselines relative to \method{} therefore rests on the paired analysis and not on the rank test.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Paired Difference Between \method{} and SuperAD on MVTec AD~2 \texttt{test\_public} (pp). Mean Over Eight Classes and Three Support Splits With a Two-Level Bootstrap 95\% Confidence Interval (CI). Classes and Splits: Number of Classes (of 8) and Support Splits (of 3) in Which the Mean Difference Is Positive. $p$: Exact Two-Sided Wilcoxon Signed-Rank Test Over the Eight Classes; $p_\mathrm{Holm}$: Adjusted Over the Five Support Sizes of a Metric.}
+\label{tab:paired_full}
+\input{tables/paired_full}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Average Rank in \AUPRO{} Over the Eight Classes of MVTec AD~2 \texttt{test\_public} (1 = Best; Class Values Averaged Over Three Support Splits) and the Friedman Test. The Nemenyi Critical Difference at the 5\% Level Is 3.19 Ranks.}
+\label{tab:friedman}
+\input{tables/friedman}
+\end{table}
+
+\subsection{Acquisition Condition and Support Size}
+
+For every class, MVTec AD~2 \texttt{test\_public} contains the same scenes under the regular condition and under the shifted conditions (over-exposure, under-exposure, and one to four class-specific shifts).
+\Cref{tab:condition_full} extends Table~\mainref{tab:condition} to all support sizes.
+The per-condition \AUPRO{} is computed within one condition, whereas the \AUPRO{} of Table~\mainref{tab:mvtec_ad2_fewshot} uses one threshold sweep over all conditions of a class.
+The column \emph{Gap} is the latter minus the mean of all per-condition values; it measures what is lost when the conditions are evaluated with a common threshold.
+The gap of \method{} is between $-0.15$ and $+0.03$\,pp, whereas that of SubspaceAD is between $-4.75$ and $-6.52$\,pp.
+
+\Cref{tab:support_vs_shift} compares the effect of the support size with that of the acquisition condition.
+For PatchCore and SuperAD, one doubling of the support raises \AUPRO{} by 3.78 and 2.77\,pp, more than the whole difference between the regular and the shifted condition (0.88 and 1.57\,pp).
+SubspaceAD behaves in the opposite way: it gains only 1.33\,pp per doubling but loses 9.76\,pp under shifted conditions.
+The gain of \method{} over PatchCore shrinks by 2.47\,pp with each doubling of the support, and that over SuperAD by 1.45\,pp; both intervals exclude zero.
+The gain is not specific to shifted conditions when the baseline is a matching method ($-0.49$ and $+0.20$\,pp, intervals including zero); it is specific to shifted conditions relative to SubspaceAD ($+8.39$\,pp) and AnomalyDINO ($+2.82$\,pp).
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{\AUPRO{} by Acquisition Condition for All Support Sizes (MVTec AD~2 \texttt{test\_public}, Mean Over Three Support Splits, \%). Reg.: Regular; Shift: Mean Over the Shifted Conditions; Gap: \AUPRO{} Over All Conditions Minus the Mean of the Per-Condition Values (pp). Bold and Underlined Values Are the Best and Second Best per Column.}
+\label{tab:condition_full}
+\begin{adjustbox}{max width=\linewidth}
+\input{tables/condition_full}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Effect of the Support Size and of the Acquisition Condition on \AUPRO{} (MVTec AD~2 \texttt{test\_public}, pp; Mean Over Eight Classes With a Class-Level Bootstrap 95\% CI). Left: Gain per Doubling of the Support, and Regular Minus Shifted Condition. Right: the Gain of \method{} Over Each Method, as Its Change per Doubling of the Support and as Its Difference Between the Shifted and the Regular Condition.}
+\label{tab:support_vs_shift}
+\begin{adjustbox}{max width=\linewidth}
+\input{tables/support_vs_shift}
+\end{adjustbox}
+\end{table}
+
+\subsection{Baselines With Four Resolutions}
+
+\Cref{tab:baseline_multires} gives SuperAD and SubspaceAD the four input resolutions of \method{} with the same supports and averages their native anomaly maps.
+The rows at 1120 are those of Table~\mainref{tab:mvtec_ad2_fewshot}.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Baselines With Four-Resolution Averaging (MVTec AD~2 \texttt{test\_public}, Mean Over Three Support Splits, \%). 4-res: Average of the Native Maps at $\{448, 672, 896, 1120\}$. $\ast$: ViT-g/14. Bold and Underlined Values Are the Best and Second Best.}
+\label{tab:baseline_multires}
+{\setlength{\columnwidth}{0.6\linewidth}\input{tables/baseline_multires}}
+\end{table}
+
+\subsection{Fixed Support Split}
+
+\Cref{tab:fixed_split} reports \method{} on the fixed support split of each dataset with all four metrics.
+These are single-split development results.
+On MVTec AD~2 the fixed split is a favorable draw at 1 and 2 shots (\cref{sec:supp:support1}), and on this split \AUPRO{} falls from 62.41\% at 8 shots to 61.52\% at 16 shots.
+The 1- and 4-shot values of MVTec AD~2 in this table come from an earlier run than the one that enters the three-split means of the main paper (60.23 and 61.40\% \AUPRO{}); the two runs use the same configuration and support.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{\method{} on the Fixed Support Split of Each Dataset (Class Macro, \%). Single-Split Development Results: the Matching and Pose Parameters Were Selected on This Split of the Three Datasets.}
+\label{tab:fixed_split}
+\input{tables/fixed_split}
+\end{table}
+
+\subsection{Support Sensitivity at 1-Shot}
+\label{sec:supp:support1}
+
+On the three splits of the main comparison, the \AUPRO{} of \method{} is 60.23, 55.96, and 55.26\% at 1-shot and 61.17, 56.62, and 58.11\% at 2-shot (standard deviations 2.69 and 2.32\,pp); from 4 shots on, the standard deviation is at most 0.68\,pp.
+On the three draws of the saturation comparison, the 1-shot values are 60.23, 54.70, and 53.96\% (standard deviation 3.42\,pp).
+The spread comes mainly from \texttt{can} (22.6, 6.7, and 22.4\%), \texttt{fabric} (72.0, 59.7, and 55.7\%), and \texttt{wallplugs} (56.5, 41.1, and 45.4\%).
+A single support image shows only part of the normal variation of these classes, for example one face of the rotating label of \texttt{can} or one of the dense and sparse layouts of \texttt{wallplugs}.
+
+We examined this dependence post hoc.
+For a candidate support image, the coverage gap is the mean nearest-neighbor cosine distance from the patches of up to 30 defect-free test images to the patches of that image (layer 23, resolution 672, no rotation).
+Over the eight classes and the three draws, the gap correlates negatively with \AUPRO{} within classes (Pearson $r=-0.69$, $n=24$); \texttt{fabric} is an exception, where two draws with equal gaps differ by 12.3\,pp.
+Among 21 candidate supports per class, the support of the fixed split has the second- to fifth-smallest gap on \texttt{can}, \texttt{fruit\_jelly}, \texttt{vial}, and \texttt{sheet\_metal}.
+The fixed split is therefore a favorable draw at 1-shot, and its 1- and 2-shot results overstate what a random support achieves.
+The diagnosis uses defect-free test images only to measure the gap and never for fitting.
+
+\section{Full Results on MVTec AD and VisA}
+\label{sec:supp:standard}
+
+\Cref{tab:mvtec_visa_full} reports \IAUROC{}, \PAUROC{}, and \AUPRO{} for every method on MVTec AD and VisA, including RegAD; Table~\mainref{tab:mvtec_visa_fewshot} shows the \AUPRO{} part.
+These comparisons use one fixed support split, on which the matching and pose parameters of \method{} were selected.
+\method{} has the highest \IAUROC{} in all ten settings; its \PAUROC{} is the best in four settings, the second best in five, and the third best on MVTec AD at 16 shots.
+Over three support draws (\cref{tab:saturation_shots}), the standard deviation of its \AUPRO{} is at most 0.61\,pp and that of its \IAUROC{} at most 1.10\,pp on these two datasets.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Full Few-Shot Comparison on MVTec AD and VisA (Fixed Support Split, \%): \IAUROC{} / \PAUROC{} / \AUPRO{}. The \AUPRO{} of RegAD (\missing) Is Not Available Under the Same Setting. Bold and Underlined Values Are the Best and Second Best per Metric.}
+\label{tab:mvtec_visa_full}
+\begin{adjustbox}{max width=\linewidth}
+\input{tables/mvtec_visa_full}
+\end{adjustbox}
+\end{table}
+
+\section{Module Ablation, Saturation, and Recorded Times}
+\label{sec:supp:module}
+
+\subsection{\texorpdfstring{Module Ablation in \pAUROC{} and \IAUROC{}}{Module Ablation in pAUROC and I-AUROC}}
+
+\Cref{tab:module_ablation_pauroc,tab:module_ablation_iauroc} complement Table~\mainref{tab:module_ablation} with the changes in \pAUROC{} and \IAUROC{} per setting.
+The runs are those of the main paper: one support split, development test sets, and no confidence intervals.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Module Ablation of \method{} in \pAUROC{} (Fixed Support Split). First Row: \method{} (\%). Other Rows: Change When One Module Is Removed or Replaced (pp). Mean: Over the Six Settings (the Three 4-Shot Settings for the Gate).}
+\label{tab:module_ablation_pauroc}
+\input{tables/module_ablation_pauroc}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Module Ablation of \method{} in \IAUROC{} (Fixed Support Split). Rows and Columns as in \cref{tab:module_ablation_pauroc}.}
+\label{tab:module_ablation_iauroc}
+\input{tables/module_ablation_iauroc}
+\end{table}
+
+\subsection{Saturation Over Three Support Draws}
+
+Table~\mainref{tab:saturation} summarizes the comparison of \method{} ($\rho_0=0.01$) with the unsaturated free energy ($\rho_0=1$) over three support draws and five support sizes, and \cref{tab:saturation_shots} gives it per support size together with the mean and the standard deviation of \method{} over the three draws.
+Both configurations use the same support images in each pair.
+The draws are the fixed split and two random draws per dataset; on MVTec AD~2 the two random draws are not the other two splits of the main comparison at 1--8 shots, so the values at 1--8 shots must not be compared with the baselines of Table~\mainref{tab:mvtec_ad2_fewshot}.
+The effect of the saturation is at most 0.33\,pp in \AUPRO{} and 0.81\,pp in \pAUROC{} in a single pair.
+On MVTec AD~2, the unsaturated energy has the higher \pAUROC{} in only one pair; the saturation adds 0.24\,pp on average and 0.67\,pp at 2-shot.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{\method{} Over Three Support Draws and the Effect of Removing the Saturation (Class Macro). Value: Mean $\pm$ Sample Standard Deviation of \method{} (\%). Change: Unsaturated Energy ($\rho_0=1$) Minus \method{}, Paired by Draw (pp), With the Range Over the Three Draws.}
+\label{tab:saturation_shots}
+\begin{adjustbox}{max width=\linewidth}
+\input{tables/saturation_shots}
+\end{adjustbox}
+\end{table}
+
+\subsection{Recorded Times}
+\label{sec:supp:timing}
+
+\Cref{tab:timing_full} lists the fitting time per class and the time per query that were recorded in the fixed-split runs, together with the recorded times of SubspaceAD on MVTec AD and VisA.
+The values are not a controlled benchmark.
+The runs used two servers with different GPUs, two processes shared each GPU, and the query time is an end-to-end wall-clock time that includes image loading, the component step on the CPU, and the accumulation of the metrics.
+The times of SubspaceAD come from separate runs on server A and are subject to the same caveats; they were not recorded on MVTec AD~2.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Recorded Fitting Time per Class and Time per Query of \method{} (Fixed Support Split, FP16) and of SubspaceAD. Server A: RTX A6000; Server B: a Second Server. Mixed Hardware With Concurrent Jobs; the Values Indicate the Order of Magnitude Only. \missing: Not Recorded.}
+\label{tab:timing_full}
+\input{tables/timing}
+\end{table}
+
+\bibliographystyle{IEEEtran}
+\bibliography{IEEEabrv,main}
+
+\end{document}

@@ -1,0 +1,44 @@
+\begingroup
+\floatname{algorithm}{Algorithm}
+\begin{algorithm}[!t]
+\caption{\method{}}
+\label{alg:inference}
+\small
+\newcommand{\adOp}[1]{\text{\textsc{#1}}}
+\newcommand{\adEq}[1]{Eq.~\eqref{eq:#1}}
+\newcommand{\adEqs}[2]{Eqs.~\eqref{eq:#1}--\eqref{eq:#2}}
+\renewcommand{\arraystretch}{1.14}
+\setlength{\tabcolsep}{.25em}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}>{\footnotesize}r@{\hspace{.85em}}l>{\footnotesize}r@{}}
+\multicolumn{3}{@{}l}{\textbf{Input:} Normal support set $\mathcal S$, query image $x^q$, frozen ViT}\\
+\multicolumn{3}{@{}l}{\textbf{Output:} Anomaly map $A$, image score $s$}\\[4pt]
+\multicolumn{3}{@{}l}{\textbf{Phase 1. Normal reference construction} (once per class)}\\
+ 1 & $\{B_m\}_m,\Theta \gets \adOp{BuildBanks}(\mathcal S)$ & \adEqs{prototype}{class-gate}\\
+ 2 & \textbf{for} $m\in\mathcal L\times\mathcal R$ \textbf{do} & \\
+ 3 & \quad $\tau_m \gets \adOp{EstimateTemperature}(\mathcal S,m)$ & \\
+ 4 & \quad \textbf{if} $N>1$ \textbf{then} & \\
+ 5 & \qquad $D_m \gets \mathrm{LSO}(\mathcal S,B_m,\tau_m,\Theta)$ & \adEq{dm-ref}\\
+ 6 & \quad \textbf{else} & \\
+ 7 & \qquad $D_m \gets \mathrm{LNO}(x_1^s,m,\tau_m)$ & \adEq{dm-ref}\\
+ 8 & \quad $c_m \gets \max\{\mathcal Q_{0.95}(D_m),\epsilon\}$ & \adEq{scale-cm}\\[4pt]
+\multicolumn{3}{@{}l}{\textbf{Phase 2. Query inference} (per image)}\\
+ 9 & $\mathcal V \gets \adOp{SelectViews}(x^q,\Theta)$ & \adEq{query-view-selection}\\
+10 & \textbf{for} $r\in\mathcal R$ \textbf{do} & \\
+11 & \quad \textbf{for} $l\in\mathcal L$ \textbf{do} & \\
+12 & \qquad $m \gets (l,r)$ & \\
+13 & \qquad $o_m \gets \adOp{PosePenalty}(x^q,\mathcal V,\Theta,m)$ & \adEq{pose-offset}\\
+14 & \qquad $F_m \gets \mathrm{SFE}(f_m(x^q),B_m,\mathcal V,o_m,\tau_m)$ & \adEqs{cosine-dist}{energy}\\
+15 & \qquad $z_m \gets F_m/c_m$ & \adEq{scale-cm}\\
+16 & \quad $S_r \gets \lambda z_{5,r}+\tfrac12(z_{11,r}+z_{23,r})$ & \adEq{layer-fusion}\\
+17 & \quad $S_r \gets \adOp{BilinearResize}(S_r,H,W)$ & \\[2pt]
+18 & $R \gets |\mathcal R|,\quad (w_1,\ldots,w_R) \gets \adOp{RankWeights}(R)$ & \adEq{scale-renyi-mean}\\
+19 & \textbf{for each} pixel $p$ \textbf{do} & \\
+20 & \quad $(S_{(k)}(p))_{k=1}^R \gets \adOp{SortAsc}(\{S_r(p)\}_{r\in\mathcal R})$ & \\
+21 & \quad $A_{\mathrm{agg}}(p) \gets \sum_{k=1}^R w_k\,S_{(k)}(p)$ & \adEq{scale-renyi-mean}\\[2pt]
+22 & $A \gets \adOp{ComponentMax}_{8}(A_{\mathrm{agg}},0.99)$ & \\
+23 & $s \gets \adOp{Mean}(\adOp{Top}_{1\%}(A))$ & \adEq{image-score}\\
+24 & \textbf{return} $A, s$ &
+\end{tabular*}
+\end{algorithm}
+\endgroup
+

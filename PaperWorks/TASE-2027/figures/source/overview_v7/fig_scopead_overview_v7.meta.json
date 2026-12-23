@@ -1,0 +1,49 @@
+{
+  "dataset": "MVTec AD 2",
+  "class": "walnuts",
+  "query": "/home/hun/Volume/DATA/mvtec_ad_2/walnuts/test_public/bad/006_shift_2.png",
+  "support_files": [
+    "129_regular.png",
+    "266_regular.png"
+  ],
+  "shots": 2,
+  "seed": 0,
+  "marked_pixel_native_xy": [
+    534,
+    1522
+  ],
+  "pixel_S": {
+    "448": 1.6612358093261719,
+    "672": 1.7624597549438477,
+    "896": 0.9962640404701233,
+    "1120": 0.9565468430519104
+  },
+  "pixel_renyi_pre_fill": 1.5729385043183963,
+  "pixel_A_final": 1.5729386806488037,
+  "image_score": 2.0942883491516113,
+  "font": "Times New Roman",
+  "source": "source/overview_v3",
+  "source_sha256": {
+    "walnuts_s02_006_shift_2_cache.npz": "ecef8ef1d43cd635c686ee012112f995589d56150c7b67ba2874c278dac1ed88",
+    "walnuts_s02_006_shift_2_stats.json": "1c4d0a2a7cd90967780127bdc5e93463a5292c8311dc3824efaa02b3e5fee42d"
+  },
+  "layers": [
+    5,
+    11,
+    23
+  ],
+  "scales": [
+    448,
+    672,
+    896,
+    1120
+  ],
+  "weights_ascending": [
+    0.0625,
+    0.14583333333333334,
+    0.2708333333333333,
+    0.5208333333333334
+  ],
+  "display": "All aligned maps and final map: inferno [0,2]. White circles track one pixel.",
+  "schematic": "Bank and SFE diagrams illustrate the method; no measured patch distances implied."
+}

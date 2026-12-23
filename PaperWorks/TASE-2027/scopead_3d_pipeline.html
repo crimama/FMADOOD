@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ScopeAD 3D 단계별 메커니즘 가이드 (12단계)</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(12, 19, 34, 0.88);
+    --border: rgba(148, 163, 184, 0.22);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --offline: #6366f1;
+    --online: #f43f5e;
+    --l5: #f59e0b;
+    --l11: #14b8a6;
+    --l23: #6366f1;
+    --normal: #10b981;
+    --defect: #f43f5e;
+    --cyan: #38bdf8;
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, sans-serif;
+  }
+
+  #stage3d {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    display: block;
+  }
+  #stage3d:active { cursor: grabbing; }
+
+  /* Top bar */
+  .hud-top {
+    position: fixed;
+    top: 12px; left: 14px; right: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; z-index: 25; pointer-events: none;
+  }
+  .hud-top > * { pointer-events: auto; }
+
+  .brand {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 8px 14px;
+    display: flex; align-items: center; gap: 11px;
+  }
+  .brand .pill {
+    font-size: 0.72rem; font-weight: 800; padding: 4px 8px; border-radius: 7px;
+    letter-spacing: 0.03em; color: #fff;
+  }
+  .brand .pill.offline { background: linear-gradient(135deg, #4f46e5, #0ea5e9); }
+  .brand .pill.online  { background: linear-gradient(135deg, #e11d48, #f59e0b); }
+  .brand h1 { margin: 0; font-size: 0.96rem; font-weight: 800; }
+  .brand .sub { display: block; font-size: 0.73rem; color: var(--muted); }
+
+  .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .btn {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 0.79rem; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { border-color: rgba(148,163,184,0.55); background: rgba(30,41,59,0.92); }
+  .btn.primary { background: linear-gradient(135deg, #4f46e5, #2563eb); border-color: #818cf8; }
+  .btn.active  { background: rgba(99,102,241,0.3); border-color: #818cf8; color: #e0e7ff; }
+
+  /* Right Explanation Card */
+  .info-card {
+    position: fixed;
+    top: 72px; right: 14px;
+    width: 348px; max-width: calc(100vw - 28px);
+    max-height: calc(100vh - 196px);
+    overflow-y: auto;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 15px 17px;
+    z-index: 20;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+
+  .step-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .phase-tag {
+    font-size: 0.71rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+  }
+  .phase-tag.offline { background: rgba(99,102,241,0.2); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.4); }
+  .phase-tag.online  { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
+
+  .info-card h2 { margin: 0; font-size: 1.03rem; font-weight: 800; line-height: 1.35; }
+
+  /* Micro-step progress bar inside step */
+  .step-progress {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .prog-track {
+    flex: 1; height: 6px; border-radius: 999px;
+    background: rgba(148,163,184,0.18); overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    border-radius: 999px;
+    transition: width 0.08s linear;
+  }
+  .prog-btn {
+    border: 1px solid var(--border);
+    background: rgba(30,41,59,0.8);
+    color: #e2e8f0; border-radius: 7px;
+    padding: 4px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+  }
+  .prog-btn:hover { border-color: #818cf8; }
+
+  .box {
+    border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; line-height: 1.54;
+    border: 1px solid var(--border); background: rgba(15,23,42,0.62);
+  }
+  .box.look { border-color: rgba(56,189,248,0.35); background: rgba(14,116,144,0.14); }
+  .box.why  { border-color: rgba(16,185,129,0.35); background: rgba(6,95,70,0.16); }
+  .box .k {
+    display: block; font-size: 0.72rem; font-weight: 800; margin-bottom: 3px;
+    letter-spacing: 0.02em;
+  }
+  .box.look .k { color: #38bdf8; }
+  .box.why  .k { color: #34d399; }
+  .box .v { color: #e2e8f0; }
+
+  .eq-mini {
+    background: rgba(2,6,23,0.75);
+    border: 1px solid rgba(148,163,184,0.18);
+    border-radius: 9px; padding: 8px 11px;
+    font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+    font-size: 0.87rem; color: #cbd5e1; line-height: 1.5;
+  }
+
+  .mini-seg {
+    display: flex; gap: 4px; background: rgba(2,6,23,0.65);
+    padding: 3px; border-radius: 8px; border: 1px solid var(--border);
+  }
+  .mini-seg button {
+    flex: 1; border: none; background: transparent; color: #94a3b8;
+    padding: 6px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+  }
+  .mini-seg button.active { background: #4f46e5; color: #fff; }
+
+  .ctrl-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; font-size: 0.78rem; color: #cbd5e1; font-weight: 600;
+  }
+  .ctrl-row input[type="range"] { flex: 1; accent-color: #6366f1; }
+
+  /* Bottom-left Live Patch Tracker */
+  .tracker {
+    position: fixed;
+    left: 14px; bottom: 118px;
+    width: 288px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 10px 12px;
+    z-index: 20;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .tracker-title {
+    font-size: 0.72rem; font-weight: 800; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .patch-row {
+    display: flex; align-items: center; gap: 9px;
+    background: rgba(15,23,42,0.7);
+    border: 1px solid var(--border);
+    border-radius: 9px; padding: 6px 8px;
+  }
+  .patch-row.defect { border-color: rgba(244,63,94,0.45); }
+  .patch-row.normal { border-color: rgba(16,185,129,0.45); }
+  .patch-thumb {
+    width: 34px; height: 34px; border-radius: 6px; flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.25);
+  }
+  .patch-info { flex: 1; min-width: 0; }
+  .patch-info .p-name { font-size: 0.75rem; font-weight: 800; display: block; }
+  .patch-row.defect .p-name { color: #fda4af; }
+  .patch-row.normal .p-name { color: #6ee7b7; }
+  .patch-info .p-stat { font-size: 0.73rem; color: #cbd5e1; display: block; margin-top: 1px; }
+
+  /* Bottom 12-step grouped timeline */
+  .hud-bottom {
+    position: fixed;
+    left: 14px; right: 14px; bottom: 10px;
+    z-index: 25;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+
+  .phase-headers {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    font-size: 0.71rem; font-weight: 800; letter-spacing: 0.02em;
+  }
+  .ph-off { color: #a5b4fc; }
+  .ph-on  { color: #fda4af; }
+
+  .timeline-12 {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 5px;
+  }
+  @media (max-width: 1100px) {
+    .timeline-12 { grid-template-columns: repeat(6, 1fr); }
+    .tracker { display: none; }
+  }
+
+  .tl-item {
+    border: 1px solid var(--border);
+    background: rgba(15,23,42,0.68);
+    border-radius: 8px;
+    padding: 6px 6px;
+    color: var(--muted);
+    cursor: pointer; text-align: left;
+    transition: all 0.14s;
+  }
+  .tl-item:hover { border-color: rgba(148,163,184,0.55); color: #fff; }
+  .tl-item.offline.active {
+    background: rgba(99,102,241,0.3); border-color: #818cf8; color: #fff;
+  }
+  .tl-item.online.active {
+    background: rgba(244,63,94,0.28); border-color: #fb7185; color: #fff;
+  }
+  .tl-item .n {
+    display: block; font-size: 0.64rem; font-weight: 800; opacity: 0.85;
+  }
+  .tl-item.offline .n { color: #a5b4fc; }
+  .tl-item.online  .n { color: #fda4af; }
+  .tl-item .t {
+    display: block; font-size: 0.71rem; font-weight: 700; margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  #fileInput { display: none; }
+</style>
+</head>
+<body>
+
+<canvas id="stage3d"></canvas>
+
+<div class="hud-top">
+  <div class="brand">
+    <span class="pill offline" id="phasePill">PHASE A · 오프라인</span>
+    <div>
+      <h1>ScopeAD 3D 12단계 직관 가이드</h1>
+      <span class="sub">한 단계에 하나의 개념만 · 🖱 드래그로 3D 회전 / 휠 줌 / ←→ 이동</span>
+    </div>
+  </div>
+  <div class="actions">
+    <input type="file" id="fileInput" accept="image/*" />
+    <button class="btn" id="btnUpload">🖼 내 이미지 넣기</button>
+    <button class="btn" id="btnSample">⚙ 샘플 (금속/호두)</button>
+    <button class="btn" id="btnOrbit">🔄 회전</button>
+    <button class="btn" id="btnReset">⌖ 시점</button>
+    <button class="btn" id="btnPrev">←</button>
+    <button class="btn primary" id="btnPlay">▶ 자동 재생</button>
+    <button class="btn" id="btnNext">→</button>
+  </div>
+</div>
+
+<aside class="info-card" id="infoCard"></aside>
+
+<div class="tracker" id="tracker">
+  <div class="tracker-title">
+    <span>🔎 같은 2개 패치 끝까지 추적하기</span>
+    <span id="trackerPhase" style="color:#38bdf8">준비</span>
+  </div>
+  <div class="patch-row defect">
+    <canvas class="patch-thumb" id="thumbDefect" width="48" height="48"></canvas>
+    <div class="patch-info">
+      <span class="p-name">🔴 패치 A · 실제 스크래치 결함</span>
+      <span class="p-stat" id="statDefect">오프라인 준비 중 (쿼리 아직 미입력)</span>
+    </div>
+  </div>
+  <div class="patch-row normal">
+    <canvas class="patch-thumb" id="thumbNormal" width="48" height="48"></canvas>
+    <div class="patch-info">
+      <span class="p-name">🟢 패치 B · 정상 금속 표면</span>
+      <span class="p-stat" id="statNormal">오프라인 준비 중 (쿼리 아직 미입력)</span>
+    </div>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <div class="phase-headers">
+    <span class="ph-off">🔵 PHASE A · 오프라인 준비 (정상 서포트만으로 1회 구축: 1~6)</span>
+    <span class="ph-on">🟠 PHASE B · 온라인 추론 (실제 쿼리 결함 검사: 7~12)</span>
+  </div>
+  <div class="timeline-12" id="timeline"></div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. REALISTIC INDUSTRIAL IMAGE + TRACKED PATCH THUMBNAILS
+  // =========================================================================
+  const TEX = 256;
+  const queryTex = document.createElement("canvas");
+  queryTex.width = queryTex.height = TEX;
+  const supportTex = document.createElement("canvas");
+  supportTex.width = supportTex.height = TEX;
+
+  const MASK_N = 16;
+  const defectMask = new Float32Array(MASK_N * MASK_N);
+  let sampleKind = "metal";
+
+  function drawSample(canvas, kind, withDefect) {
+    const c = canvas.getContext("2d");
+    const S = canvas.width;
+    c.clearRect(0, 0, S, S);
+    if (kind === "metal") {
+      c.fillStyle = "#151a24";
+      c.fillRect(0, 0, S, S);
+      for (let i = 0; i < S; i += 12) {
+        c.strokeStyle = "rgba(255,255,255,0.035)";
+        c.beginPath(); c.moveTo(0, i); c.lineTo(S, i); c.stroke();
+      }
+      const cx = S / 2, cy = S / 2;
+      const g = c.createRadialGradient(cx - 26, cy - 28, 12, cx, cy, 108);
+      g.addColorStop(0, "#e2e8f0");
+      g.addColorStop(0.5, "#94a3b8");
+      g.addColorStop(0.86, "#64748b");
+      g.addColorStop(1, "#334155");
+      c.beginPath(); c.arc(cx, cy, 104, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+
+      for (let r = 36; r < 102; r += 3) {
+        c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.strokeStyle = r % 6 === 0 ? "rgba(255,255,255,0.13)" : "rgba(15,23,42,0.12)";
+        c.stroke();
+      }
+      // Center bore
+      c.beginPath(); c.arc(cx, cy, 33, 0, Math.PI * 2);
+      c.fillStyle = "#0b1120"; c.fill();
+      c.strokeStyle = "#cbd5e1"; c.lineWidth = 2; c.stroke();
+
+      // 4 bolt holes
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + Math.PI / 4;
+        c.beginPath();
+        c.arc(cx + Math.cos(a) * 68, cy + Math.sin(a) * 68, 10, 0, Math.PI * 2);
+        c.fillStyle = "#111827"; c.fill();
+        c.strokeStyle = "rgba(241,245,249,0.5)"; c.lineWidth = 1.5; c.stroke();
+      }
+      // Top orientation key notch
+      c.fillStyle = "#0f172a"; c.fillRect(cx - 8, cy - 104, 16, 15);
+
+      if (withDefect) {
+        // Bold visible crimson scratch on upper-right (u~0.64, v~0.35)
+        c.save();
+        c.lineCap = "round";
+        c.strokeStyle = "#3b0714"; c.lineWidth = 7;
+        c.beginPath(); c.moveTo(S * 0.50, S * 0.27); c.quadraticCurveTo(S * 0.64, S * 0.35, S * 0.78, S * 0.43); c.stroke();
+        c.strokeStyle = "#fb7185"; c.lineWidth = 2.8;
+        c.beginPath(); c.moveTo(S * 0.50, S * 0.27); c.quadraticCurveTo(S * 0.64, S * 0.35, S * 0.78, S * 0.43); c.stroke();
+        // Corrosion pit lower-left (u~0.33, v~0.68)
+        const pg = c.createRadialGradient(S * 0.33, S * 0.68, 2, S * 0.33, S * 0.68, 13);
+        pg.addColorStop(0, "#1c0a0d"); pg.addColorStop(0.55, "#9f1239"); pg.addColorStop(1, "rgba(159,18,57,0)");
+        c.beginPath(); c.arc(S * 0.33, S * 0.68, 13, 0, Math.PI * 2); c.fillStyle = pg; c.fill();
+        c.restore();
+      }
+    } else {
+      c.fillStyle = "#181512"; c.fillRect(0, 0, S, S);
+      const cx = S / 2, cy = S / 2;
+      const wg = c.createRadialGradient(cx - 22, cy - 26, 12, cx, cy, 102);
+      wg.addColorStop(0, "#d6a46c"); wg.addColorStop(0.5, "#a06d3d");
+      wg.addColorStop(0.88, "#6b4322"); wg.addColorStop(1, "#3d2310");
+      c.beginPath(); c.ellipse(cx, cy, 96, 84, 0.2, 0, Math.PI * 2); c.fillStyle = wg; c.fill();
+      c.strokeStyle = "rgba(45,22,8,0.46)"; c.lineWidth = 3;
+      for (let i = -3; i <= 3; i++) {
+        c.beginPath();
+        c.moveTo(cx - 70, cy + i * 18);
+        c.bezierCurveTo(cx - 24, cy + i * 18 - 16, cx + 24, cy + i * 18 + 16, cx + 70, cy + i * 18);
+        c.stroke();
+      }
+      if (withDefect) {
+        const dg = c.createRadialGradient(S * 0.64, S * 0.35, 3, S * 0.64, S * 0.35, 22);
+        dg.addColorStop(0, "#120608"); dg.addColorStop(0.55, "#9f1239"); dg.addColorStop(1, "rgba(159,18,57,0)");
+        c.beginPath(); c.arc(S * 0.64, S * 0.35, 22, 0, Math.PI * 2); c.fillStyle = dg; c.fill();
+        c.beginPath(); c.arc(S * 0.33, S * 0.68, 11, 0, Math.PI * 2); c.fillStyle = "#1c0b0e"; c.fill();
+      }
+    }
+  }
+
+  function updateThumbs() {
+    // Patch A: defect area around (0.64, 0.35)
+    const td = document.getElementById("thumbDefect").getContext("2d");
+    td.clearRect(0, 0, 48, 48);
+    td.drawImage(queryTex, TEX * 0.54, TEX * 0.25, TEX * 0.20, TEX * 0.20, 0, 0, 48, 48);
+    // Patch B: clean normal area around (0.34, 0.34)
+    const tn = document.getElementById("thumbNormal").getContext("2d");
+    tn.clearRect(0, 0, 48, 48);
+    tn.drawImage(queryTex, TEX * 0.24, TEX * 0.24, TEX * 0.20, TEX * 0.20, 0, 0, 48, 48);
+  }
+
+  function buildImages(kind) {
+    sampleKind = kind;
+    drawSample(supportTex, kind, false);
+    drawSample(queryTex, kind, true);
+    defectMask.fill(0);
+    for (let r = 0; r < MASK_N; r++) {
+      for (let c = 0; c < MASK_N; c++) {
+        const u = (c + 0.5) / MASK_N, v = (r + 0.5) / MASK_N;
+        const dScratch = Math.abs((v - 0.35) - 0.55 * (u - 0.64));
+        const inSeg = u > 0.48 && u < 0.80 && v > 0.22 && v < 0.48;
+        const s1 = inSeg ? Math.exp(-(dScratch * dScratch) / 0.0024) : 0;
+        const dPit = Math.hypot(u - 0.33, v - 0.68);
+        const s2 = Math.exp(-(dPit * dPit) / 0.0045) * 0.9;
+        defectMask[r * MASK_N + c] = Math.min(1, Math.max(s1, s2));
+      }
+    }
+    updateThumbs();
+  }
+  buildImages("metal");
+
+  document.getElementById("btnSample").onclick = () => buildImages(sampleKind === "metal" ? "walnut" : "metal");
+  document.getElementById("btnUpload").onclick = () => document.getElementById("fileInput").click();
+  document.getElementById("fileInput").onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      [queryTex, supportTex].forEach((cv) => {
+        const c = cv.getContext("2d");
+        c.clearRect(0, 0, TEX, TEX);
+        const sc = Math.max(TEX / img.width, TEX / img.height);
+        c.drawImage(img, (TEX - img.width * sc) / 2, (TEX - img.height * sc) / 2, img.width * sc, img.height * sc);
+      });
+      // Local contrast proxy mask
+      const data = queryTex.getContext("2d").getImageData(0, 0, TEX, TEX).data;
+      const step = TEX / MASK_N;
+      let mx = 1e-6;
+      const tmp = new Float32Array(MASK_N * MASK_N);
+      for (let r = 0; r < MASK_N; r++) {
+        for (let c = 0; c < MASK_N; c++) {
+          let s = 0, s2 = 0, n = 0;
+          for (let y = Math.floor(r * step); y < Math.floor((r + 1) * step); y += 2) {
+            for (let x = Math.floor(c * step); x < Math.floor((c + 1) * step); x += 2) {
+              const i = (y * TEX + x) * 4;
+              const l = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              s += l; s2 += l * l; n++;
+            }
+          }
+          const sd = Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2));
+          tmp[r * MASK_N + c] = sd;
+          if (sd > mx) mx = sd;
+        }
+      }
+      for (let i = 0; i < tmp.length; i++) defectMask[i] = Math.pow(tmp[i] / mx, 2.0);
+      sampleKind = "custom";
+      updateThumbs();
+    };
+    img.src = URL.createObjectURL(file);
+  };
+
+  // =========================================================================
+  // 2. 3D PERSPECTIVE ENGINE
+  // =========================================================================
+  const canvas = document.getElementById("stage3d");
+  const ctx = canvas.getContext("2d");
+  let W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const cam = {
+    yaw: -0.45, pitch: 0.28, dist: 14.0, tx: 0, ty: 0, tz: 0,
+    tyaw: -0.45, tpitch: 0.28, tdist: 14.0, ttx: 0, tty: 0, ttz: 0,
+    autoOrbit: false, drag: false, lx: 0, ly: 0
+  };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    cam.drag = true; cam.lx = e.clientX; cam.ly = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!cam.drag) return;
+    cam.tyaw -= (e.clientX - cam.lx) * 0.006;
+    cam.tpitch = Math.max(-1.1, Math.min(1.2, cam.tpitch + (e.clientY - cam.ly) * 0.005));
+    cam.lx = e.clientX; cam.ly = e.clientY;
+  });
+  canvas.addEventListener("pointerup", () => cam.drag = false);
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    cam.tdist = Math.max(6.5, Math.min(26, cam.tdist + e.deltaY * 0.01));
+  }, { passive: false });
+
+  function project(x, y, z) {
+    const rx = x - cam.tx, ry = y - cam.ty, rz = z - cam.tz;
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const x1 = rx * cy - rz * sy, z1 = rx * sy + rz * cy;
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const y2 = ry * cp - z1 * sp, z2 = ry * sp + z1 * cp + cam.dist;
+    const fov = Math.min(W, H) * 0.90;
+    const inv = fov / Math.max(z2, 0.35);
+    const shiftX = W > 960 ? -95 : 0;
+    return { sx: W * 0.5 + shiftX + x1 * inv, sy: H * 0.47 - y2 * inv, z: z2, scale: inv };
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function easeOut(t) { const u = clamp01(t); return 1 - (1 - u) * (1 - u) * (1 - u); }
+  function easeInOut(t) { const u = clamp01(t); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+
+  function drawTexTri(img, sx0, sy0, sx1, sy1, sx2, sy2, u0, v0, u1, v1, u2, v2, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.moveTo(sx0, sy0); ctx.lineTo(sx1, sy1); ctx.lineTo(sx2, sy2);
+    ctx.closePath(); ctx.clip();
+    const det = (u0 - u2) * (v1 - v2) - (u1 - u2) * (v0 - v2);
+    if (Math.abs(det) > 1e-4) {
+      const m11 = ((sx0 - sx2) * (v1 - v2) - (sx1 - sx2) * (v0 - v2)) / det;
+      const m12 = ((sx1 - sx2) * (u0 - u2) - (sx0 - sx2) * (u1 - u2)) / det;
+      const m21 = ((sy0 - sy2) * (v1 - v2) - (sy1 - sy2) * (v0 - v2)) / det;
+      const m22 = ((sy1 - sy2) * (u0 - u2) - (sy0 - sy2) * (u1 - u2)) / det;
+      ctx.transform(m11, m21, m12, m22, sx2 - m11 * u2 - m12 * v2, sy2 - m21 * u2 - m22 * v2);
+      ctx.drawImage(img, 0, 0);
+    }
+    ctx.restore();
+  }
+
+  const Q = [];
+
+  function pushQuad(pts, fill, stroke = null, lw = 1, alpha = 1) {
+    const p = pts.map(v => project(v[0], v[1], v[2]));
+    if (p.some(v => v.z < 0.4)) return;
+    Q.push({
+      z: (p[0].z + p[1].z + p[2].z + p[3].z) * 0.25,
+      draw: () => {
+        ctx.save(); ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(p[0].sx, p[0].sy); ctx.lineTo(p[1].sx, p[1].sy);
+        ctx.lineTo(p[2].sx, p[2].sy); ctx.lineTo(p[3].sx, p[3].sy);
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+        ctx.restore();
+      }
+    });
+  }
+
+  function pushTexQuad(img, pts, u0, v0, u1, v1, stroke = null, alpha = 1, tint = null, lw = 1) {
+    const p = pts.map(v => project(v[0], v[1], v[2]));
+    if (p.some(v => v.z < 0.4)) return;
+    const wi = img.width, hi = img.height;
+    Q.push({
+      z: (p[0].z + p[1].z + p[2].z + p[3].z) * 0.25,
+      draw: () => {
+        drawTexTri(img, p[0].sx, p[0].sy, p[1].sx, p[1].sy, p[2].sx, p[2].sy, u0 * wi, v0 * hi, u1 * wi, v0 * hi, u1 * wi, v1 * hi, alpha);
+        drawTexTri(img, p[0].sx, p[0].sy, p[2].sx, p[2].sy, p[3].sx, p[3].sy, u0 * wi, v0 * hi, u1 * wi, v1 * hi, u0 * wi, v1 * hi, alpha);
+        if (tint || stroke) {
+          ctx.save(); ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.moveTo(p[0].sx, p[0].sy); ctx.lineTo(p[1].sx, p[1].sy);
+          ctx.lineTo(p[2].sx, p[2].sy); ctx.lineTo(p[3].sx, p[3].sy);
+          ctx.closePath();
+          if (tint) { ctx.fillStyle = tint; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+          ctx.restore();
+        }
+      }
+    });
+  }
+
+  function pushSphere(x, y, z, r3d, col, glow = false, alpha = 1, lbl = "") {
+    const p = project(x, y, z);
+    if (p.z < 0.4) return;
+    const r = Math.max(2, r3d * p.scale);
+    Q.push({
+      z: p.z,
+      draw: () => {
+        ctx.save(); ctx.globalAlpha = alpha;
+        if (glow) {
+          const gg = ctx.createRadialGradient(p.sx, p.sy, r * 0.2, p.sx, p.sy, r * 2.2);
+          gg.addColorStop(0, col); gg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p.sx, p.sy, r * 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        const g = ctx.createRadialGradient(p.sx - r * 0.3, p.sy - r * 0.3, r * 0.1, p.sx, p.sy, r);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, col); g.addColorStop(1, "#090f1d");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
+        if (lbl) {
+          ctx.font = "700 11px sans-serif"; ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center";
+          ctx.fillText(lbl, p.sx, p.sy - r - 7);
+        }
+        ctx.restore();
+      }
+    });
+  }
+
+  function pushBeam(a3, b3, col, lw = 2, dashed = false, off = 0, alpha = 0.85) {
+    const a = project(a3[0], a3[1], a3[2]), b = project(b3[0], b3[1], b3[2]);
+    if (a.z < 0.4 || b.z < 0.4) return;
+    Q.push({
+      z: (a.z + b.z) * 0.5,
+      draw: () => {
+        ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = lw;
+        if (dashed) { ctx.setLineDash([6, 6]); ctx.lineDashOffset = -off; }
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+
+  function pushBar(cx, y0, cz, w, h, d, topCol, sideCol, alpha = 0.92) {
+    const hw = w / 2, hd = d / 2, y1 = y0 + h;
+    pushQuad([[cx - hw, y1, cz - hd], [cx + hw, y1, cz - hd], [cx + hw, y1, cz + hd], [cx - hw, y1, cz + hd]], topCol, "rgba(255,255,255,0.22)", 0.6, alpha);
+    pushQuad([[cx - hw, y0, cz + hd], [cx + hw, y0, cz + hd], [cx + hw, y1, cz + hd], [cx - hw, y1, cz + hd]], sideCol, null, 0, alpha * 0.86);
+    pushQuad([[cx + hw, y0, cz - hd], [cx + hw, y0, cz + hd], [cx + hw, y1, cz + hd], [cx + hw, y1, cz - hd]], sideCol, null, 0, alpha * 0.72);
+    pushQuad([[cx - hw, y0, cz - hd], [cx - hw, y0, cz + hd], [cx - hw, y1, cz + hd], [cx - hw, y1, cz - hd]], sideCol, null, 0, alpha * 0.72);
+  }
+
+  function roundRect(c, x, y, w, h, r, fill, stroke) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    if (fill) c.fill(); if (stroke) c.stroke();
+  }
+
+  function pushFlag3D(x, yBase, z, poleH, col, label = "", wave = 0, alpha = 1) {
+    // Base anchor ring
+    pushSphere(x, yBase + 0.06, z, 0.14, col, true, alpha);
+    // Pole
+    pushBeam([x, yBase, z], [x, yBase + poleH, z], "#e2e8f0", 2.6, false, 0, alpha);
+    // Waving 3D pennant quad (triangle-like tapered pennant)
+    const fw = 0.95, fh = 0.52;
+    const tipZ = z + Math.sin(wave) * 0.14;
+    pushQuad([
+      [x, yBase + poleH, z],
+      [x + fw, yBase + poleH - fh * 0.45, tipZ],
+      [x + fw, yBase + poleH - fh * 0.55, tipZ],
+      [x, yBase + poleH - fh, z]
+    ], col, "#ffffff", 1.1, alpha * 0.96);
+    if (label) {
+      pushTag(x, yBase + poleH + 0.42, z, label, col, 10.5);
+    }
+  }
+
+  function pushTag(x, y, z, text, col = "#f1f5f9", fs = 11.5) {
+    const p = project(x, y, z);
+    if (p.z < 0.4) return;
+    Q.push({
+      z: p.z - 0.2,
+      draw: () => {
+        ctx.save();
+        ctx.font = `700 ${fs}px "Pretendard", "Noto Sans KR", sans-serif`;
+        const tw = ctx.measureText(text).width;
+        const pad = 8, bh = fs + 9;
+        ctx.fillStyle = "rgba(8,14,26,0.82)";
+        ctx.strokeStyle = "rgba(148,163,184,0.34)";
+        ctx.lineWidth = 1;
+        roundRect(ctx, p.sx - tw / 2 - pad, p.sy - bh / 2, tw + pad * 2, bh, 6, true, true);
+        ctx.fillStyle = col; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(text, p.sx, p.sy + 0.5);
+        ctx.restore();
+      }
+    });
+  }
+
+  function drawGrid3D(img, cx, cy, cz, size, N, explode = 0, orient = "XY", rotDeg = 0, border = "rgba(148,163,184,0.45)", alpha = 1, tint = null, specials = []) {
+    const rad = rotDeg * Math.PI / 180, cr = Math.cos(rad), sr = Math.sin(rad);
+    const step = size / N, gap = explode * step * 0.24;
+    function toW(lx, ly) {
+      const rx = lx * cr - ly * sr, ry = lx * sr + ly * cr;
+      if (orient === "XY") return [cx + rx, cy + ry, cz];
+      if (orient === "XZ") return [cx + rx, cy, cz - ry];
+      return [cx, cy + ry, cz + rx];
+    }
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const sp = specials.find(s => s.r === r && s.c === c);
+        const pop = sp ? (sp.pop || 0) : 0;
+        const x0 = -size / 2 + c * step + gap * 0.5 + (c - (N - 1) / 2) * explode * 0.08;
+        const x1 = -size / 2 + (c + 1) * step - gap * 0.5 + (c - (N - 1) / 2) * explode * 0.08;
+        const y0 =  size / 2 - r * step - gap * 0.5 - (r - (N - 1) / 2) * explode * 0.08;
+        const y1 =  size / 2 - (r + 1) * step + gap * 0.5 - (r - (N - 1) / 2) * explode * 0.08;
+        const pts = [toW(x0, y0), toW(x1, y0), toW(x1, y1), toW(x0, y1)].map(([wx, wy, wz]) =>
+          orient === "XY" ? [wx, wy, wz + pop] : (orient === "XZ" ? [wx, wy + pop, wz] : [wx + pop, wy, wz])
+        );
+        pushTexQuad(
+          img, pts, c / N, r / N, (c + 1) / N, (r + 1) / N,
+          sp ? sp.col : border, alpha, sp ? sp.tint : tint, sp ? 2.4 : 1
+        );
+      }
+    }
+  }
+
+  function heatColor(v) {
+    const t = clamp01(v);
+    if (t < 0.35) { const k = t / 0.35; return `rgb(${Math.round(16 + k * 24)},${Math.round(115 + k * 70)},${Math.round(165 - k * 35)})`; }
+    if (t < 0.7)  { const k = (t - 0.35) / 0.35; return `rgb(${Math.round(40 + k * 205)},${Math.round(185 - k * 35)},${Math.round(130 - k * 100)})`; }
+    const k = (t - 0.7) / 0.3; return `rgb(245,${Math.round(150 - k * 110)},${Math.round(30 + k * 55)})`;
+  }
+
+  function drawFloor() {
+    const y = -3.8;
+    for (let i = -10; i <= 10; i += 2) {
+      pushBeam([i, y, -10], [i, y, 10], "rgba(148,163,184,0.08)", 1);
+      pushBeam([-10, y, i], [10, y, i], "rgba(148,163,184,0.08)", 1);
+    }
+  }
+
+  // =========================================================================
+  // 3. 12 MICRO-STEPS (1 STEP = 1 SINGLE INTUITIVE CONCEPT)
+  // =========================================================================
+  const STEPS = [
+    // ---- PHASE A: OFFLINE PREPARATION (1..6) ----
+    {
+      phase: "offline", num: "01", short: "4해상도 복사",
+      title: "1단계 · 정상 서포트 이미지를 4가지 크기로 늘려 놓기",
+      cam: { yaw: -0.46, pitch: 0.24, dist: 14.2, tx: 0.2, ty: 0, tz: 0 },
+      what: "정상 서포트 이미지 1장을 4가지 해상도(448, 672, 896, 1120)로 복사해 준비합니다.",
+      look: "왼쪽 원본 정상 이미지가 오른쪽으로 날아가며 점점 커지는 4장의 3D 판으로 펼쳐집니다.",
+      why: "작은 결함은 고해상도(1120)에서, 넓은 구조 결함은 저해상도(448)에서 잘 보이기 때문입니다.",
+      eq: "입력 해상도 집합 R = {448, 672, 896, 1120}",
+      statA: "오프라인 준비 중 (정상 서포트만 사용)",
+      statB: "오프라인 준비 중 (정상 서포트만 사용)"
+    },
+    {
+      phase: "offline", num: "02", short: "패치로 자르기",
+      title: "2단계 · 각 이미지를 패치 격자(14×14 픽셀 조각)로 자르기",
+      cam: { yaw: -0.50, pitch: 0.28, dist: 14.2, tx: 0.2, ty: 0, tz: 0 },
+      what: "ViT가 이미지를 읽을 수 있도록 4장의 이미지를 모두 14×14 크기 패치 조각들로 자릅니다.",
+      look: "각 판이 바둑판처럼 톡톡 쪼개집니다. 해상도가 클수록 조각 수 T_r = (r/14)²가 훨씬 촘촘해집니다.",
+      why: "패치 하나하나를 독립적으로 정상 기준과 비교해야 픽셀 단위 결함 위치를 찾아낼 수 있습니다.",
+      eq: "448 → 1,024개 · 672 → 2,304개 · 896 → 4,096개 · 1120 → 6,400개 패치",
+      statA: "오프라인 준비 중 (서포트 패치 토큰화)",
+      statB: "오프라인 준비 중 (서포트 패치 토큰화)"
+    },
+    {
+      phase: "offline", num: "03", short: "3계층 특징 추출",
+      title: "3단계 · 동결 ViT에서 '질감·구조·문맥' 3개 층을 따로 꺼내기",
+      cam: { yaw: -0.54, pitch: 0.34, dist: 14.4, tx: 0, ty: 0.1, tz: 0 },
+      what: "각 해상도의 패치 격자를 동결된 DINOv2 ViT에 통과시켜 얕은(L5)·중간(L11)·깊은(L23) 3개 층의 특징을 꺼냅니다.",
+      look: "한 장의 패치 격자가 ViT를 지나며 주황(L5 질감)·청록(L11 구조)·보라(L23 문맥) 3층으로 위아래로 분리됩니다.",
+      why: "3계층 × 4해상도 = 총 12개의 관측을 확보하며, 한 층의 척도가 다른 층을 가리지 않도록 합치지 않고 분리합니다.",
+      eq: "관측 단위 m = (l, r) ∈ {5, 11, 23} × {448, 672, 896, 1120} → 12개",
+      statA: "오프라인 준비 중 (12개 관측 특징 생성)",
+      statB: "오프라인 준비 중 (12개 관측 특징 생성)"
+    },
+    {
+      phase: "offline", num: "04", short: "보로노이 셀 분할",
+      title: "4단계 · 깃발 꽂기(k-center) → 보로노이 구역(C_k) 나누기 → 인원수(질량) 세기",
+      cam: { yaw: -0.34, pitch: 0.54, dist: 14.0, tx: 0, ty: -0.2, tz: 0 },
+      what: "임시 결합 벡터 [½f₅; f₁₁; f₂₃] 공간에서 ① 서로 가장 먼 4곳에 대표 깃발을 꽂고(k-center), ② 모든 패치를 가장 가까운 깃발 구역(보로노이 셀 C_k)으로 줄 세운 뒤, ③ 구역별 패치 수(질량 π_k)를 셉니다.",
+      look: "깃발 4개가 꽂힌 뒤 보로노이 경계 벽이 솟아 4개 구역으로 갈라지고, 배경(3,000개→0.47)과 희소 얼룩(2개→0.0003)의 구슬 크기 차이를 확인하세요!",
+      why: "k-center는 희소 얼룩(2개)에도 깃발을 꽂아 커버력을 높이지만, 구역별 패치 수(질량 π_k)를 세어 두어야 나중에 결함이 얼룩에 속지 않습니다.",
+      eq: "C_k = { 깃발 k에 가장 가까운 패치들 }, &nbsp; π_k = |C_k| / 6400",
+      statA: "오프라인 준비 중 (구역별 질량 π₁=0.47 … π₄=0.0003 계산)",
+      statB: "오프라인 준비 중 (구역별 질량 π₁=0.47 … π₄=0.0003 계산)"
+    },
+    {
+      phase: "offline", num: "05", short: "전용 뱅크+질량 저장",
+      title: "5단계 · 임시 묶음은 버리고, 계층별 전용 뱅크에 '셀 평균 + 질량' 따로 저장",
+      cam: { yaw: -0.46, pitch: 0.30, dist: 14.5, tx: 0.2, ty: 0, tz: 0 },
+      what: "구역 번호표(C₁~C₄)만 남기고 임시 결합 벡터는 버립니다. L5·L11·L23 각 계층이 자기 원래 패치들의 구역 평균을 전용 뱅크에 따로 저장하며, 구슬 크기(질량 π_k)를 함께 기록합니다.",
+      look: "아래 버튼으로 'ScopeAD(질량 보존)'와 '기존 균등 코어셋(1표씩 동일)'을 바꿔 보세요! 균등 코어셋은 얼룩(2개)과 배경(3,000개)의 크기가 같아집니다.",
+      why: "기존 코어셋은 대표 깃발만 남겨 빈도 정보를 잃어버리지만, ScopeAD는 각 프로토타입이 원래 패치의 몇 %를 대표하는지 보존합니다.",
+      eq: "u_{l,r,k} = normalize(C_k 내 원래 f_{l,r} 평균), &nbsp; π_k = |C_k| / T_r",
+      statA: "오프라인 뱅크 구축 완료 (배경 0.47표 vs 얼룩 0.0003표!)",
+      statB: "오프라인 뱅크 구축 완료 (배경 0.47표 vs 얼룩 0.0003표!)"
+    },
+    {
+      phase: "offline", num: "06", short: "회전 뷰·게이트",
+      title: "6단계 · 방향이 바뀌는 제품만 8개 회전 뷰 추가 (클래스 게이트)",
+      cam: { yaw: -0.38, pitch: 0.46, dist: 14.2, tx: 0, ty: -0.1, tz: 0 },
+      what: "서포트 이미지들끼리 돌려 비교해 방향 변동이 확인되면(게이트 OPEN) 8개 회전 뷰를 뱅크에 추가합니다.",
+      look: "아래 버튼으로 '회전 제품'과 '정렬 제품'을 바꿔 보세요! 정렬 제품은 아예 회전 뷰를 닫아 결함 미탐을 막습니다.",
+      why: "회전된 정상 부품을 오탐하지 않으면서도, 항상 정렬된 제품에서 회전 뷰가 결함을 가리는 부작용을 차단합니다.",
+      eq: "클래스 게이트: min(Δ^s_{i,v} / Δ^s_{i,0}) ≤ η(1.35) 이면 회전 뷰 활성화",
+      statA: "오프라인 자세 준비 완료 (테스트 시작 준비 끝!)",
+      statB: "오프라인 자세 준비 완료 (테스트 시작 준비 끝!)"
+    },
+
+    // ---- PHASE B: ONLINE INFERENCE (7..12) ----
+    {
+      phase: "online", num: "07", short: "쿼리 입력·패치 추적",
+      title: "7단계 · 실제 쿼리 이미지 입력 — 🔴결함 패치와 🟢정상 패치 추출",
+      cam: { yaw: -0.44, pitch: 0.24, dist: 12.6, tx: 0, ty: 0, tz: 0 },
+      what: "이제 검사할 실제 쿼리 이미지가 들어옵니다. 똑같이 패치로 자른 뒤 🔴스크래치 패치 A와 🟢정상 패치 B를 따라가 봅니다.",
+      look: "쿼리 이미지에서 빨간 결함 타일(A)과 초록 정상 타일(B) 두 개가 앞으로 톡 튀어나옵니다!",
+      why: "지금부터 이 두 패치가 뱅크 매칭, 자유 에너지, Q95 보정, Rényi 집계를 거치며 점수가 어떻게 갈리는지 끝까지 추적합니다.",
+      eq: "쿼리 x^q → 4해상도 × 3계층 토큰 추출 (추가 학습 없음)",
+      statA: "추출 완료! 이제 12개 뱅크로 비교하러 출발",
+      statB: "추출 완료! 이제 12개 뱅크로 비교하러 출발"
+    },
+    {
+      phase: "online", num: "08", short: "12개 뱅크 독립 매칭",
+      title: "8단계 · 12개 전용 뱅크에 각각 따로 매칭해 거리(d_m) 계산",
+      cam: { yaw: -0.52, pitch: 0.30, dist: 14.8, tx: 0.2, ty: 0, tz: 0 },
+      what: "🔴패치 A와 🟢패치 B가 12개 전용 뱅크 각각에서 자기와 가장 가까운 정상 프로토타입까지의 거리 d_m을 따로 잽니다.",
+      look: "각 뱅크가 서로 간섭하지 않고 독립적으로 광선을 받습니다. L5·고해상도는 미세 스크래치를, L23은 전역 문맥을 잡습니다.",
+      why: "특징을 하나로 합쳐 매칭하면 큰 척도의 계층이 탐색을 지배하지만, 독립 매칭은 12개 단서를 모두 살립니다.",
+      eq: "δ_{m,k} = [1 − f_m^⊤ u_{m,k}]_+ (+ o_{i,v}), &nbsp; d_m = min_k δ_{m,k}",
+      statA: "최근접 거리 d_m = 0.13 (⚠ 희소 얼룩과 우연히 가까움!)",
+      statB: "최근접 거리 d_m = 0.12 (흔한 정상 배경과 가까움)"
+    },
+    {
+      phase: "online", num: "09", short: "포화 자유 에너지",
+      title: "9단계 · 포화 자유 에너지 — 희소 얼룩에 속지 않고 결함 점수 끌어올리기",
+      cam: { yaw: -0.34, pitch: 0.28, dist: 13.8, tx: 0, ty: 0.1, tz: 0 },
+      what: "가장 가까운 구슬 1개만 보지 않고, 그 주변에 정상 구슬 질량이 얼마나 모여 있는지(ρ_m)를 함께 봅니다.",
+      look: "왼쪽 🟢정상(B)은 큰 구슬 옆이라 벌점 0! 오른쪽 🔴결함(A)은 작은 희소 점 옆이라 빨간 벌점 기둥(+0.28)이 솟아오릅니다!",
+      why: "서포트에 우연히 낀 희소 얼룩에 결함이 붙어 점수가 낮아지는(HSA) 현상을 단방향 희소성 벌점으로 차단합니다.",
+      eq: "F_m = d_m + τ_m max{ 0, log ρ₀ − log ρ_m }",
+      statA: "d=0.13 + 희소 벌점 0.28 → F_m = 0.41 (↑ 결함 분리 성공!)",
+      statB: "d=0.12 + 벌점 0 (ρ_m ≥ ρ₀ 포화) → F_m = 0.12 (낮음 유지)"
+    },
+    {
+      phase: "online", num: "10", short: "Q95 눈금 맞추기",
+      title: "10단계 · 초록색 Q95 유리판으로 3개 계층의 제멋대로인 눈금 맞추기",
+      cam: { yaw: -0.50, pitch: 0.34, dist: 14.0, tx: 0, ty: 0.2, tz: 0 },
+      what: "L5·L11·L23은 원래 점수 크기가 제각각입니다. 정상 서포트 교차 매칭의 상위 95% 값(c_m)으로 나누어 눈금을 맞춥니다.",
+      look: "초록색 Q95 유리판(z=1.0)이 내려오며 세 계층의 정상 기둥들이 모두 정확히 1.0 높이에 나란히 정렬됩니다!",
+      why: "눈금을 맞추지 않고 더하면 원래 숫자가 큰 L23만 반영됩니다. Q95로 나누면 저-FPR 기준선이 공정하게 정렬됩니다.",
+      eq: "c_m = Q_{0.95}(D_m^{LSO/LNO}), &nbsp; z_m = F_m / c_m",
+      statA: "정렬 후 z_m = 2.15 (유리판 1.0을 훌쩍 뚫고 돌출!)",
+      statB: "정렬 후 z_m = 0.62 (유리판 1.0 아래에 안전하게 위치)"
+    },
+    {
+      phase: "online", num: "11", short: "비대칭 계층 결합",
+      title: "11단계 · 깊은 계층 중심으로 3개 층을 1장의 3D 맵(S_r)으로 합치기",
+      cam: { yaw: -0.52, pitch: 0.36, dist: 14.0, tx: 0, ty: 0.1, tz: 0 },
+      what: "눈금이 정렬된 3개 층을 각 해상도에서 깊은 계층(L11: 0.5, L23: 0.5) 중심 + 얕은 계층(L5: 0.125) 보조로 더합니다.",
+      look: "떠 있던 L5·L11·L23 세 3D 높이맵이 서서히 하나로 포개져 해상도 r의 결합 맵 S_r로 합쳐지는 모습을 보세요.",
+      why: "깊은 계층이 안정적 문맥 뼈대를 잡고, 얕은 계층이 미세 스크래치 신호를 보강해 균형 잡힌 맵을 만듭니다.",
+      eq: "S_r(p) = 0.125 z_{5,r}(p) + 0.5 z_{11,r}(p) + 0.5 z_{23,r}(p)",
+      statA: "해상도 1120 결합 점수 S_{1120} = 2.38 (강한 결함 봉우리)",
+      statB: "해상도 1120 결합 점수 S_{1120} = 0.68 (안정적 정상)"
+    },
+    {
+      phase: "online", num: "12", short: "Rényi 통합·최종 맵",
+      title: "12단계 · 4해상도 Rényi 순위 가중 통합 → 실제 이미지 위 결함 투영!",
+      cam: { yaw: -0.52, pitch: 0.42, dist: 14.4, tx: 0, ty: 0.1, tz: 0 },
+      what: "4개 해상도 맵을 원본 크기로 키워 수직 정렬하고, 각 픽셀에서 가장 강한 해상도에 큰 가중치(25/48)를 주어 합칩니다.",
+      look: "4층의 3D 맵이 실제 쿼리 이미지 위로 내려앉으며, 스크래치(🔴A)와 부식 자국 위치에 붉은 3D 결함 산맥이 정확히 투영됩니다!",
+      why: "단순 평균의 신호 희석과 최댓값 풀링의 잡음 취약성을 동시에 피하고, 연결 요소 채우기로 결함 영역을 균일하게 완성합니다.",
+      eq: "A(p) = ∑ w_k S_{(k)}(p), &nbsp; w = (1/16, 7/48, 13/48, 25/48)",
+      statA: "최종 A(p) = 2.04 → 🔴 결함 검출 완료!",
+      statB: "최종 A(p) = 0.66 → 🟢 정상 판정 완료!"
+    }
+  ];
+
+  const st = {
+    step: 0,
+    phaseT: 0,      // 0..1 animation progress inside current step
+    stepElapsed: 0,
+    playing: false,
+    t: 0,
+    vorSub: "auto",   // auto | flags | assign | mass
+    bankUniform: false, // false = ScopeAD mass-preserving, true = uniform coreset
+    poseGateOpen: true,
+    poseQueryDeg: 135
+  };
+
+  const timelineEl = document.getElementById("timeline");
+  const infoCardEl = document.getElementById("infoCard");
+  const phasePillEl = document.getElementById("phasePill");
+  const statDefectEl = document.getElementById("statDefect");
+  const statNormalEl = document.getElementById("statNormal");
+  const trackerPhaseEl = document.getElementById("trackerPhase");
+
+  function buildTimeline() {
+    timelineEl.innerHTML = "";
+    STEPS.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.className = `tl-item ${s.phase}` + (i === st.step ? " active" : "");
+      b.innerHTML = `<span class="n">${s.num}</span><span class="t">${s.short}</span>`;
+      b.onclick = () => goStep(i);
+      timelineEl.appendChild(b);
+    });
+  }
+
+  function goStep(idx) {
+    st.step = (idx + STEPS.length) % STEPS.length;
+    st.stepElapsed = 0;
+    st.phaseT = 0;
+    const s = STEPS[st.step];
+    cam.tyaw = s.cam.yaw; cam.tpitch = s.cam.pitch; cam.tdist = s.cam.dist;
+    cam.ttx = s.cam.tx; cam.tty = s.cam.ty; cam.ttz = s.cam.tz;
+    phasePillEl.className = `pill ${s.phase}`;
+    phasePillEl.textContent = s.phase === "offline" ? "PHASE A · 오프라인 준비" : "PHASE B · 온라인 추론";
+    trackerPhaseEl.textContent = s.phase === "offline" ? "오프라인" : "실시간 추적 중";
+    trackerPhaseEl.style.color = s.phase === "offline" ? "#a5b4fc" : "#fb7185";
+    statDefectEl.textContent = s.statA;
+    statNormalEl.textContent = s.statB;
+    buildTimeline();
+    renderInfoCard();
+  }
+
+  function renderInfoCard() {
+    const s = STEPS[st.step];
+    let extra = "";
+    if (st.step === 3) {
+      extra = `
+        <div class="mini-seg">
+          <button id="vsAuto" class="${st.vorSub === "auto" ? "active" : ""}">자동 순서</button>
+          <button id="vsFlags" class="${st.vorSub === "flags" ? "active" : ""}">① 깃발</button>
+          <button id="vsAssign" class="${st.vorSub === "assign" ? "active" : ""}">② 구역</button>
+          <button id="vsMass" class="${st.vorSub === "mass" ? "active" : ""}">③ 질량</button>
+        </div>`;
+    } else if (st.step === 4) {
+      extra = `
+        <div class="mini-seg">
+          <button id="bkMass" class="${!st.bankUniform ? "active" : ""}">ScopeAD (질량 π_k 보존)</button>
+          <button id="bkUnif" class="${st.bankUniform ? "active" : ""}">기존 균등 코어셋 (1표씩)</button>
+        </div>`;
+    } else if (st.step === 5) {
+      extra = `
+        <div class="mini-seg">
+          <button id="gOpen" class="${st.poseGateOpen ? "active" : ""}">회전 제품 (게이트 OPEN)</button>
+          <button id="gClosed" class="${!st.poseGateOpen ? "active" : ""}">정렬 제품 (게이트 CLOSED)</button>
+        </div>
+        <div class="ctrl-row">
+          <span>쿼리 회전 각도 (${st.poseQueryDeg}°)</span>
+          <input type="range" id="slDeg" min="0" max="355" step="5" value="${st.poseQueryDeg}">
+        </div>`;
+    }
+    infoCardEl.innerHTML = `
+      <div class="step-meta">
+        <span class="phase-tag ${s.phase}">${s.phase === "offline" ? "PHASE A · 오프라인" : "PHASE B · 온라인"} · ${s.num}/12</span>
+      </div>
+      <h2>${s.title}</h2>
+      <div class="step-progress">
+        <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+        <button class="prog-btn" id="btnReplay">↺ 다시 보기</button>
+      </div>
+      <div class="box"><span class="k" style="color:#a5b4fc">무엇을 하는 단계인가?</span><span class="v">${s.what}</span></div>
+      <div class="box look"><span class="k">👀 3D 화면에서 볼 포인트</span><span class="v">${s.look}</span></div>
+      <div class="box why"><span class="k">💡 왜 필요한가?</span><span class="v">${s.why}</span></div>
+      ${extra}
+      <div class="eq-mini">${s.eq}</div>
+    `;
+    document.getElementById("btnReplay").onclick = () => { st.stepElapsed = 0; st.phaseT = 0; };
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    bind("vsAuto",   () => { st.vorSub = "auto"; st.stepElapsed = 0; renderInfoCard(); });
+    bind("vsFlags",  () => { st.vorSub = "flags"; renderInfoCard(); });
+    bind("vsAssign", () => { st.vorSub = "assign"; renderInfoCard(); });
+    bind("vsMass",   () => { st.vorSub = "mass"; renderInfoCard(); });
+    bind("bkMass",   () => { st.bankUniform = false; renderInfoCard(); });
+    bind("bkUnif",   () => { st.bankUniform = true; renderInfoCard(); });
+    bind("gOpen",    () => { st.poseGateOpen = true; st.stepElapsed = 0; renderInfoCard(); });
+    bind("gClosed",  () => { st.poseGateOpen = false; st.stepElapsed = 0; renderInfoCard(); });
+    const sl = document.getElementById("slDeg");
+    if (sl) sl.oninput = () => { st.poseQueryDeg = parseInt(sl.value, 10); renderInfoCard(); };
+  }
+
+  document.getElementById("btnPrev").onclick = () => goStep(st.step - 1);
+  document.getElementById("btnNext").onclick = () => goStep(st.step + 1);
+  document.getElementById("btnOrbit").onclick = (e) => { cam.autoOrbit = !cam.autoOrbit; e.currentTarget.classList.toggle("active", cam.autoOrbit); };
+  document.getElementById("btnReset").onclick = () => {
+    const c = STEPS[st.step].cam;
+    cam.tyaw = c.yaw; cam.tpitch = c.pitch; cam.tdist = c.dist;
+    cam.ttx = c.tx; cam.tty = c.ty; cam.ttz = c.tz;
+  };
+  document.getElementById("btnPlay").onclick = (e) => {
+    st.playing = !st.playing;
+    e.currentTarget.textContent = st.playing ? "⏸ 일시정지" : "▶ 자동 재생";
+    e.currentTarget.classList.toggle("active", st.playing);
+  };
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") goStep(st.step + 1);
+    if (e.key === "ArrowLeft") goStep(st.step - 1);
+  });
+
+  // =========================================================================
+  // 4. 12 CLEAN, SINGLE-CONCEPT 3D MICRO-SCENES (p = 0..1 smooth transition)
+  // =========================================================================
+
+  // STEP 01: Support image fans out into 4 resolutions
+  function scene01(p, t) {
+    const e = easeInOut(p);
+    drawGrid3D(supportTex, -5.8, 0, 0, 2.7, 1, 0, "YZ", 0, "#38bdf8", 0.98);
+    pushTag(-5.8, 1.95, 0, "정상 서포트 이미지", "#38bdf8");
+
+    const targets = [
+      { r: 448,  x: -2.0, sz: 1.75, col: "#38bdf8" },
+      { r: 672,  x:  0.4, sz: 2.25, col: "#14b8a6" },
+      { r: 896,  x:  3.0, sz: 2.75, col: "#818cf8" },
+      { r: 1120, x:  6.0, sz: 3.25, col: "#f59e0b" }
+    ];
+    targets.forEach((tg, i) => {
+      const k = easeOut((e - i * 0.1) / 0.65);
+      const x = lerp(-5.8, tg.x, k);
+      const sz = lerp(2.2, tg.sz, k);
+      if (k > 0.05) {
+        pushBeam([-5.6, 0, 0], [x, 0, 0], tg.col, 1.8, true, t * 28, 0.55 * k);
+        drawGrid3D(supportTex, x, 0, 0, sz, 1, 0, "YZ", 0, tg.col, 0.95 * k);
+        if (k > 0.65) pushTag(x, sz / 2 + 0.65, 0, `r = ${tg.r}`, tg.col);
+      }
+    });
+  }
+
+  // STEP 02: Each of the 4 resolution slabs slices into 3D patch tiles
+  function scene02(p, t) {
+    const e = easeInOut(p);
+    const specs = [
+      { r: 448,  x: -5.0, sz: 1.9, n: 3, col: "#38bdf8", cnt: "1,024" },
+      { r: 672,  x: -1.9, sz: 2.35, n: 4, col: "#14b8a6", cnt: "2,304" },
+      { r: 896,  x:  1.6, sz: 2.85, n: 5, col: "#818cf8", cnt: "4,096" },
+      { r: 1120, x:  5.5, sz: 3.35, n: 6, col: "#f59e0b", cnt: "6,400" }
+    ];
+    specs.forEach((sp, i) => {
+      const k = easeOut((e - i * 0.08) / 0.72);
+      const explode = k * 0.95;
+      drawGrid3D(supportTex, sp.x, 0, 0, sp.sz, sp.n, explode, "YZ", 0, sp.col, 0.97);
+      pushTag(sp.x, sp.sz / 2 + 0.9, 0, `r=${sp.r} → ${sp.cnt} 패치`, sp.col);
+    });
+  }
+
+  // STEP 03: One resolution patch grid passes through Frozen ViT -> splits vertically into L5, L11, L23
+  function scene03(p, t) {
+    const e = easeInOut(p);
+    // Input patch grid on left
+    drawGrid3D(supportTex, -5.4, 0, 0, 2.7, 5, 0.35, "YZ", 0, "#38bdf8", 0.96);
+    pushTag(-5.4, 2.0, 0, "패치 격자 (해상도 r)", "#38bdf8");
+
+    // Frozen DINOv2 ViT prism
+    pushBar(-1.9, -2.0, 0, 1.3, 4.0, 3.2, "rgba(99,102,241,0.5)", "rgba(79,70,229,0.22)", 0.75);
+    pushTag(-1.9, 2.55, 0, "동결 DINOv2 ViT", "#c7d2fe");
+    pushBeam([-4.8, 0, 0], [-2.6, 0, 0], "#38bdf8", 2.4, true, t * 34, 0.85);
+
+    // 3 layers emerge and separate vertically along Y
+    const layers = [
+      { y:  2.45, col: "#f59e0b", tint: "rgba(245,158,11,0.32)", lbl: "얕은 계층 L5 · 미세 질감" },
+      { y:  0.0,  col: "#14b8a6", tint: "rgba(20,184,166,0.30)", lbl: "중간 계층 L11 · 부분 구조" },
+      { y: -2.45, col: "#6366f1", tint: "rgba(99,102,241,0.32)", lbl: "깊은 계층 L23 · 전역 문맥" }
+    ];
+    layers.forEach((ly, i) => {
+      const k = easeOut((e - i * 0.12) / 0.7);
+      const x = lerp(-1.2, 2.9, k);
+      const y = lerp(0, ly.y, k);
+      pushBeam([-1.2, 0, 0], [x - 1.3, y, 0], ly.col, 2.2, true, t * 30, 0.8 * k);
+      drawGrid3D(supportTex, x, y, 0, 2.7, 5, 0.28, "XZ", 0, ly.col, 0.92 * k, ly.tint);
+      if (k > 0.5) pushTag(x + 2.55, y + 0.15, 0, ly.lbl, ly.col);
+    });
+  }
+
+  // STEP 04: Crystal-clear 3-beat Voronoi Partitioning:
+  // Beat 1: Drop 4 farthest k-center flags -> Beat 2: Voronoi walls rise & every patch links to nearest flag -> Beat 3: Count patches per cell (mass pi_k)!
+  function scene04(p, t) {
+    // Allow pinning to a specific beat or running smoothly 0..1
+    let prog = p;
+    if (st.vorSub === "flags")  prog = 0.32;
+    if (st.vorSub === "assign") prog = 0.66;
+    if (st.vorSub === "mass")   prog = 1.0;
+
+    const pFlags  = clamp01(prog / 0.33);
+    const pAssign = clamp01((prog - 0.33) / 0.34);
+    const pMass   = clamp01((prog - 0.67) / 0.33);
+
+    const y0 = -1.6;
+    const X = 4.6, Z = 3.2;
+
+    // Neutral arena floor
+    pushQuad([[-X, y0 - 0.02, -Z], [X, y0 - 0.02, -Z], [X, y0 - 0.02, Z], [-X, y0 - 0.02, Z]], "rgba(15,23,42,0.85)", "#475569", 1.4, 0.92);
+
+    // 4 Farthest-First k-center Flags + their Voronoi territory quads
+    // Bisector hub at (0.2, 0.2):
+    // C1 (top-left):   [-X, -Z] .. [-0.1, -Z] .. [0.2, 0.2] .. [-X, 0.15]
+    // C2 (top-right):  [-0.1, -Z] .. [X, -Z] .. [X, 0.25] .. [0.2, 0.2]
+    // C3 (bot-left):   [-X, 0.15] .. [0.2, 0.2] .. [0.5, Z] .. [-X, Z]
+    // C4 (bot-right):  [0.2, 0.2] .. [X, 0.25] .. [X, Z] .. [0.5, Z]
+    const flags = [
+      {
+        fx: -2.2, fz: -1.3, col: "#10b981", fill: "rgba(16,185,129,0.20)",
+        nDots: 24, rMass: 0.92,
+        flagLbl: "🚩 1번 깃발 (검은 배경)",
+        massLbl: "C₁: 3,000개 → π₁ = 0.47 (거대!)",
+        quad: [[-X, y0, -Z], [-0.1, y0, -Z], [0.2, y0, 0.2], [-X, y0, 0.15]]
+      },
+      {
+        fx:  2.0, fz: -1.2, col: "#14b8a6", fill: "rgba(20,184,166,0.18)",
+        nDots: 16, rMass: 0.68,
+        flagLbl: "🚩 2번 깃발 (은색 금속)",
+        massLbl: "C₂: 2,000개 → π₂ = 0.31",
+        quad: [[-0.1, y0, -Z], [X, y0, -Z], [X, y0, 0.25], [0.2, y0, 0.2]]
+      },
+      {
+        fx: -1.6, fz:  1.6, col: "#6366f1", fill: "rgba(99,102,241,0.18)",
+        nDots: 12, rMass: 0.54,
+        flagLbl: "🚩 3번 깃발 (나사 구멍)",
+        massLbl: "C₃: 1,398개 → π₃ = 0.22",
+        quad: [[-X, y0, 0.15], [0.2, y0, 0.2], [0.5, y0, Z], [-X, y0, Z]]
+      },
+      {
+        fx:  2.6, fz:  1.7, col: "#f43f5e", fill: "rgba(244,63,94,0.20)",
+        nDots: 2,  rMass: 0.16,
+        flagLbl: "🚩 4번 깃발 (우연한 얼룩!)",
+        massLbl: "C₄: 단 2개! → π₄ = 0.0003",
+        quad: [[0.2, y0, 0.2], [X, y0, 0.25], [X, y0, Z], [0.5, y0, Z]]
+      }
+    ];
+
+    // Top banner showing current sub-beat
+    let banner = "① 탐욕적 k-center: 서로 가장 먼 패치 4곳에 대표 깃발 꽂기";
+    let bCol = "#38bdf8";
+    if (pMass > 0.05) {
+      banner = "③ 구역별 패치 수 카운트 → 셀 질량 π_k = |C_k| / 전체 패치 수";
+      bCol = "#34d399";
+    } else if (pAssign > 0.05) {
+      banner = "② 보로노이 경계 벽 생성: 모든 패치를 가장 가까운 깃발 구역(C_k)으로 배정!";
+      bCol = "#fbbf24";
+    }
+    pushTag(0, 2.75, -1.2, banner, bCol, 12);
+
+    // Beat 2: Voronoi colored territory floors + rising 3D glowing boundary fences
+    if (pAssign > 0.02) {
+      const aWall = easeOut(pAssign);
+      flags.forEach((f) => {
+        pushQuad(f.quad, f.fill, f.col, 1.3, aWall);
+      });
+      const wallH = 0.95 * aWall;
+      const fences = [
+        [[-0.1, -Z], [0.2, 0.2]],
+        [[ 0.2, 0.2], [0.5, Z]],
+        [[-X,  0.15], [0.2, 0.2]],
+        [[ 0.2, 0.2], [X, 0.25]]
+      ];
+      fences.forEach(([[x1, z1], [x2, z2]]) => {
+        pushQuad(
+          [[x1, y0, z1], [x2, y0, z2], [x2, y0 + wallH, z2], [x1, y0 + wallH, z1]],
+          "rgba(251,191,36,0.16)", "#fbbf24", 1.8, aWall * 0.9
+        );
+      });
+    }
+
+    // Deterministic patch dots sitting inside each territory
+    let seed = 31;
+    function rnd() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+
+    flags.forEach((f, fi) => {
+      for (let i = 0; i < f.nDots; i++) {
+        const ang = rnd() * Math.PI * 2;
+        const rad = fi === 3 ? (0.28 + i * 0.18) : (0.35 + Math.sqrt(rnd()) * 1.45);
+        const px = Math.max(-X + 0.35, Math.min(X - 0.35, f.fx + Math.cos(ang) * rad));
+        const pz = Math.max(-Z + 0.35, Math.min(Z - 0.35, f.fz + Math.sin(ang) * rad * 0.78));
+        const py = y0 + 0.12;
+
+        // Before assignment, dots are neutral slate; after assignment they snap to their flag's color & shoot link lines!
+        const dotCol = pAssign > 0.15 ? f.col : "#94a3b8";
+        pushSphere(px, py, pz, 0.10, dotCol, false, 0.92);
+
+        if (pAssign > 0.15 && pMass < 0.85) {
+          const lineA = clamp01((pAssign - 0.15) * 1.4) * (1 - pMass * 0.75);
+          pushBeam([px, py, pz], [f.fx, y0 + 0.15, f.fz], f.col, 1.15, true, t * 24, lineA * 0.65);
+        }
+      }
+
+      // Beat 1: Flags drop down one by one (0 -> 1 -> 2 -> 3)
+      const fk = easeOut((pFlags - fi * 0.20) / 0.35);
+      if (fk > 0.02) {
+        const dropY = lerp(y0 + 3.2, y0, fk);
+        const lbl = pMass > 0.35 ? f.massLbl : f.flagLbl;
+        pushFlag3D(f.fx, dropY, f.fz, 1.55, f.col, lbl, t * 4 + fi, fk);
+      }
+
+      // Beat 3: Inflate 3D Mass Sphere next to each flag proportional to headcount!
+      if (pMass > 0.02) {
+        const mk = easeOut(pMass);
+        const rNow = f.rMass * mk;
+        pushSphere(f.fx + 0.75, y0 + rNow + 0.04, f.fz + 0.15, rNow, f.col, true, 0.90);
+      }
+    });
+  }
+
+  // STEP 05: Discard temporary joint vector -> Store per-layer averages + mass spheres in 3 dedicated banks!
+  // Includes live toggle: ScopeAD (mass-preserving) vs Uniform Coreset (PatchCore)!
+  function scene05(p, t) {
+    const e = easeInOut(p);
+    const isUnif = st.bankUniform;
+
+    // Left fading temporary Voronoi territory map
+    const fade = 1 - e * 0.55;
+    pushQuad([[-5.2, -1.6, -1.6], [-2.2, -1.6, -1.6], [-2.2, -1.6, 1.6], [-5.2, -1.6, 1.6]], "rgba(15,23,42,0.55)", "#64748b", 1.2, fade);
+    pushTag(-3.7, 1.75, 0, "임시 셀 번호표 C₁…C₄ (결합 벡터는 폐기)", "#94a3b8", 10.5);
+
+    const cells = [
+      { r: 0.62, col: "#10b981", m: "π=0.47 (3,000개)" },
+      { r: 0.44, col: "#14b8a6", m: "π=0.31" },
+      { r: 0.36, col: "#6366f1", m: "π=0.22" },
+      { r: 0.12, col: "#f43f5e", m: "π=0.0003 (2개!)" }
+    ];
+    cells.forEach((c, i) => {
+      pushSphere(-4.6 + i * 0.62, -0.5 + (i % 2) * 0.6, (i % 2 === 0 ? -0.4 : 0.4), c.r * 0.65, c.col, false, fade);
+    });
+
+    // Right: 3 dedicated layer bank shelves
+    const shelves = [
+      { y:  2.3, col: "#f59e0b", lbl: "전용 뱅크 B_(5,r) ← 원래 L5 셀 평균" },
+      { y:  0.0, col: "#14b8a6", lbl: "전용 뱅크 B_(11,r) ← 원래 L11 셀 평균" },
+      { y: -2.3, col: "#6366f1", lbl: "전용 뱅크 B_(23,r) ← 원래 L23 셀 평균" }
+    ];
+    shelves.forEach((sh, si) => {
+      const k = easeOut((e - si * 0.1) / 0.72);
+      pushBeam([-2.2, 0, 0], [0.6, sh.y, 0], sh.col, 2.0, true, t * 32, 0.8 * k);
+      pushQuad([[0.6, sh.y - 0.1, -1.4], [5.8, sh.y - 0.1, -1.4], [5.8, sh.y - 0.1, 1.4], [0.6, sh.y - 0.1, 1.4]], "rgba(15,23,42,0.82)", sh.col, 1.8, 0.92);
+      pushTag(3.2, sh.y + 0.95, -1.4, sh.lbl, sh.col, 10.5);
+
+      cells.forEach((c, ci) => {
+        const rad = isUnif ? 0.34 : c.r * 0.85;
+        const sx = lerp(-3.7, 1.4 + ci * 1.25, k);
+        const sy = lerp(0, sh.y + rad + 0.05, k);
+        const lbl = si === 0 && k > 0.65 ? (isUnif ? "1표 (0.25)" : c.m) : "";
+        pushSphere(sx, sy, 0, rad, c.col, ci === 3, 0.96, lbl);
+      });
+    });
+
+    if (isUnif) {
+      pushTag(3.2, -3.25, 0, "⚠ 균등 코어셋: 얼룩(2개)과 배경(3,000개)이 똑같이 1표!", "#fb7185", 11);
+    } else {
+      pushTag(3.2, -3.25, 0, "✓ ScopeAD: 구슬 크기(질량 π_k)로 흔한 정상 vs 희소 얼룩 구분 보존!", "#34d399", 11);
+    }
+  }
+
+  // STEP 06: Pose-Aware 3D Carousel + Class Gate
+  function scene06(p, t) {
+    const e = easeOut(p);
+    const gateOpen = st.poseGateOpen;
+    const qDeg = st.poseQueryDeg;
+
+    drawGrid3D(queryTex, 0, 0.1, 0, 2.4, 1, 0, "XY", qDeg, "#38bdf8", 0.98);
+    pushTag(0, 1.95, 0, `기준 자세 비교 (쿼리 ${qDeg}°)`, "#38bdf8");
+    pushTag(0, -1.85, 0, gateOpen ? "🔓 게이트 OPEN: 8개 회전 뷰 생성!" : "🔒 게이트 CLOSED: 정렬 제품 → 기본 0°만 유지!", gateOpen ? "#10b981" : "#f43f5e");
+
+    function angDiff(a, b) { let d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+    const d0 = 0.14 + 0.34 * (angDiff(qDeg, 0) / 180);
+
+    for (let v = 0; v < 8; v++) {
+      const deg = v * 45;
+      const th = (v / 8) * Math.PI * 2 - Math.PI / 2;
+      const diff = angDiff(qDeg, deg);
+      const dv = 0.12 + 0.36 * (diff / 180);
+      const exc = Math.max(0, dv - d0);
+      const pruned = v > 0 && (!gateOpen || exc > 0.4 * d0);
+      const off = v === 0 ? 0 : (pruned ? 2.0 : Math.max(0, 0.25 * exc + 0.05 * (diff / 180)));
+
+      const rad = lerp(0.4, 4.7 + (pruned ? 1.5 : off * 3.8), e);
+      const vx = Math.cos(th) * rad, vz = Math.sin(th) * rad;
+      const vy = pruned ? -0.75 : 0.15;
+      const col = v === 0 ? "#818cf8" : (pruned ? "#475569" : (diff <= 30 ? "#10b981" : "#f59e0b"));
+
+      drawGrid3D(supportTex, vx, vy, vz, 1.48, 1, 0, "XY", deg, col, pruned ? 0.22 : 0.95);
+      if (!pruned && e > 0.4) {
+        pushBeam([0, 0.1, 0], [vx, vy, vz], col, diff <= 30 ? 2.8 : 1.3, true, t * 30, diff <= 30 ? 0.95 : 0.5);
+      }
+      if (e > 0.6) {
+        const lbl = v === 0 ? "기본 0°" : (pruned ? `${deg}° 제외` : `${deg}° (o=${off.toFixed(2)})`);
+        pushTag(vx, vy + 1.05, vz, lbl, col, 9.5);
+      }
+    }
+  }
+
+  // STEP 07: Query Image enters -> 🔴 Defect Patch A & 🟢 Normal Patch B pop out in 3D!
+  function scene07(p, t) {
+    const e = easeInOut(p);
+    const pop = 0.2 + e * 1.9;
+    drawGrid3D(queryTex, -0.5, 0, 0, 4.4, 6, e * 0.22, "XY", 0, "rgba(148,163,184,0.45)", 0.98, null, [
+      { r: 2, c: 3, col: "#f43f5e", tint: "rgba(244,63,94,0.32)", pop },
+      { r: 2, c: 1, col: "#10b981", tint: "rgba(16,185,129,0.28)", pop }
+    ]);
+    pushTag(-0.5, 2.9, 0, "실제 테스트 쿼리 이미지 x^q", "#38bdf8");
+    if (e > 0.35) {
+      pushTag( 0.4, 1.15, pop + 0.3, "🔴 패치 A (실제 스크래치)", "#fda4af");
+      pushTag(-1.7, 1.15, pop + 0.3, "🟢 패치 B (정상 표면)", "#6ee7b7");
+    }
+  }
+
+  // STEP 08: Patch A & Patch B fire independent beams to 12 dedicated banks
+  function scene08(p, t) {
+    const e = easeOut(p);
+    drawGrid3D(queryTex, -5.2, 0, 0, 3.2, 6, 0.14, "YZ", 0, "#38bdf8", 0.96, null, [
+      { r: 2, c: 3, col: "#f43f5e", tint: "rgba(244,63,94,0.35)", pop: 0.6 },
+      { r: 2, c: 1, col: "#10b981", tint: "rgba(16,185,129,0.32)", pop: 0.6 }
+    ]);
+    pushTag(-5.2, 2.3, 0, "🔴결함 A · 🟢정상 B", "#e2e8f0");
+
+    const lCols = ["#f59e0b", "#14b8a6", "#6366f1"];
+    const lNames = ["L5 (질감)", "L11 (구조)", "L23 (문맥)"];
+    const res = [448, 672, 896, 1120];
+
+    for (let li = 0; li < 3; li++) {
+      const by = 2.1 - li * 2.1;
+      pushTag(5.3, by, 0, lNames[li], lCols[li], 10.5);
+      for (let ri = 0; ri < 4; ri++) {
+        const bx = -0.3 + ri * 1.45;
+        const bz = (ri - 1.5) * 0.45;
+        const k = clamp01((e - (li * 4 + ri) * 0.04) * 2.2);
+        if (k > 0) {
+          pushBeam([-4.5, 0.4, 0.2], [lerp(-4.5, bx, k), lerp(0.4, by, k), lerp(0.2, bz, k)], "#f43f5e", 1.6, true, t * 36, 0.72);
+          pushBeam([-4.5, -0.4, -0.4], [lerp(-4.5, bx, k), lerp(-0.4, by, k), lerp(-0.4, bz, k)], "#10b981", 1.2, true, t * 32, 0.45);
+        }
+        pushSphere(bx, by, bz, 0.34, lCols[li], li === 0 && ri === 3, 0.95);
+        if (li === 0) pushTag(bx, 3.1, bz, `r=${res[ri]}`, "#cbd5e1", 9.5);
+      }
+    }
+  }
+
+  // STEP 09: Side-by-side 3D Arena — Normal Patch B (Saturated, penalty=0) vs Defect Patch A (Rare artifact, penalty shoots UP!)
+  function scene09(p, t) {
+    const e = easeInOut(p);
+    // LEFT STAGE: Normal Patch B landing next to HUGE common normal sphere
+    const lx = -3.3, gy = -1.6;
+    pushQuad([[lx - 2.4, gy, -2.0], [lx + 2.4, gy, -2.0], [lx + 2.4, gy, 2.0], [lx - 2.4, gy, 2.0]], "rgba(6,78,59,0.28)", "#10b981", 1.8, 0.9);
+    pushTag(lx, 2.45, 0, "🟢 정상 패치 B (큰 정상 구슬 옆)", "#6ee7b7");
+
+    // Huge common normal cluster
+    pushSphere(lx - 0.7, gy + 0.85, 0, 0.82, "#10b981", true, 0.92, "흔한 정상 (큰 π)");
+    pushSphere(lx - 1.4, gy + 0.55, 0.6, 0.46, "#10b981", false, 0.85);
+    // Normal query ball + tau aura
+    pushSphere(lx + 0.4, gy + 0.65, 0.2, 0.95, "rgba(16,185,129,0.2)", false, 0.22);
+    pushSphere(lx + 0.4, gy + 0.65, 0.2, 0.22, "#34d399", true, 1.0);
+    // Low score bar (no penalty!)
+    pushBar(lx + 1.55, gy, 0, 0.55, 0.55, 0.55, "#34d399", "#059669", 0.95);
+    pushTag(lx + 1.55, gy + 0.95, 0, "벌점 0 → F = 0.12", "#6ee7b7", 10.5);
+
+    // RIGHT STAGE: Defect Patch A landing next to TINY isolated rare artifact!
+    const rx = 3.3;
+    pushQuad([[rx - 2.4, gy, -2.0], [rx + 2.4, gy, -2.0], [rx + 2.4, gy, 2.0], [rx - 2.4, gy, 2.0]], "rgba(136,19,55,0.26)", "#f43f5e", 1.8, 0.9);
+    pushTag(rx, 2.45, 0, "🔴 결함 패치 A (작은 희소 얼룩 옆!)", "#fda4af");
+
+    // Tiny isolated rare artifact
+    pushSphere(rx - 0.8, gy + 0.28, 0, 0.16, "#f59e0b", true, 0.95, "희소 얼룩 (작은 π)");
+    // Defect query ball + tau aura (mostly empty!)
+    pushSphere(rx + 0.1, gy + 0.45, 0.2, 0.95, "rgba(244,63,94,0.2)", false, 0.25);
+    pushSphere(rx + 0.1, gy + 0.45, 0.2, 0.22, "#f43f5e", true, 1.0);
+    pushBeam([rx + 0.1, gy + 0.45, 0.2], [rx - 0.8, gy + 0.28, 0], "#fb7185", 2.2);
+
+    // Rising penalty pillar!
+    const dH = 0.58;
+    const penH = 2.25 * easeOut(Math.max(0, (e - 0.2) / 0.8));
+    pushBar(rx + 1.5, gy, 0, 0.55, dH, 0.55, "#94a3b8", "#475569", 0.95);
+    if (penH > 0.03) {
+      pushBar(rx + 1.5, gy + dH, 0, 0.55, penH, 0.55, "#fb7185", "#be123c", 0.96);
+    }
+    pushTag(rx + 1.5, gy + dH + penH + 0.45, 0, penH > 0.5 ? "+희소 벌점! → F = 0.41" : "거리 d = 0.13 (속을 뻔!)", "#fda4af", 10.5);
+  }
+
+  // STEP 10: Q95 Green Glass Reference Plane aligns 3 mismatched layer scales to z=1.0
+  function scene10(p, t) {
+    const e = easeInOut(p);
+    const cols = [
+      { x: -3.6, name: "L5",  col: "#f59e0b", side: "#b45309", rawN: 0.72, rawD: 1.45 },
+      { x:  0.0, name: "L11", col: "#14b8a6", side: "#0f766e", rawN: 1.42, rawD: 2.95 },
+      { x:  3.6, name: "L23", col: "#6366f1", side: "#3730a3", rawN: 2.35, rawD: 4.55 }
+    ];
+    const baseY = -2.2;
+    const alignY = baseY + 1.5;
+
+    // Floor base
+    pushQuad([[-5.6, baseY, -1.8], [5.6, baseY, -1.8], [5.6, baseY, 1.8], [-5.6, baseY, 1.8]], "rgba(15,23,42,0.8)", "#64748b", 1.2, 0.9);
+
+    // Green Q95 Glass Reference Plane sweeping smoothly into place
+    const glassY = lerp(baseY + 4.4, alignY, easeOut(Math.min(1, e * 1.4)));
+    pushQuad([[-5.8, glassY, -2.0], [5.8, glassY, -2.0], [5.8, glassY, 2.0], [-5.8, glassY, 2.0]], "rgba(16,185,129,0.16)", "#10b981", 2.0, 0.92);
+    pushTag(0, glassY + 0.42, -2.0, "초록 유리판 = 정상 Q95 기준선 (z_m = 1.0)", "#34d399");
+
+    cols.forEach((c) => {
+      const hN = lerp(c.rawN, 1.5, e);
+      const hD = lerp(c.rawD, 3.15, e);
+      // Normal Q95 bar (left) + Defect bar (right)
+      pushBar(c.x - 0.52, baseY, 0, 0.72, hN, 0.72, c.col, c.side, 0.9);
+      pushBar(c.x + 0.52, baseY, 0, 0.72, hD, 0.72, "#fb7185", "#be123c", 0.95);
+      pushTag(c.x, baseY - 0.55, 1.5, `${c.name} (${e > 0.5 ? "z 정렬됨" : "원래 척도"})`, c.col);
+    });
+  }
+
+  // STEP 11: 3 Aligned 3D Layer Heightfields collapse vertically into 1 Fused Map S_r
+  function scene11(p, t) {
+    const e = easeInOut(p);
+    const gridN = 8, sz = 3.8, cell = sz / gridN;
+    const layers = [
+      { y0:  2.8, col: "#f59e0b", side: "#b45309", lbl: "L5 × 0.125 (미세 보강)", gain: 0.35 },
+      { y0:  0.4, col: "#14b8a6", side: "#0f766e", lbl: "L11 × 0.50 (중간 주축)", gain: 0.75 },
+      { y0: -2.0, col: "#6366f1", side: "#3730a3", lbl: "L23 × 0.50 (전역 주축)", gain: 0.85 }
+    ];
+
+    layers.forEach((ly, li) => {
+      const y = lerp(ly.y0, -0.7, e);
+      const alpha = li === 2 ? 0.94 : lerp(0.88, 0.18, e);
+      pushQuad([[-sz / 2, y, -sz / 2], [sz / 2, y, -sz / 2], [sz / 2, y, sz / 2], [-sz / 2, y, sz / 2]], "rgba(15,23,42,0.55)", ly.col, 1.6, alpha);
+      if (e < 0.75) pushTag(-sz / 2 - 1.75, y + 0.25, 0, ly.lbl, ly.col, 10.5);
+
+      for (let r = 0; r < gridN; r++) {
+        for (let c = 0; c < gridN; c++) {
+          const m = defectMask[Math.floor(r / gridN * MASK_N) * MASK_N + Math.floor(c / gridN * MASK_N)];
+          if (m < 0.2 && (r + c) % 2 === 1) continue;
+          const h = (0.18 + m * (li === 2 ? lerp(ly.gain, 1.65, e) : ly.gain));
+          const bx = -sz / 2 + (c + 0.5) * cell, bz = -sz / 2 + (r + 0.5) * cell;
+          const topC = (li === 2 && e > 0.65) ? heatColor(m) : (m > 0.35 ? "#fb7185" : ly.col);
+          pushBar(bx, y, bz, cell * 0.78, h, cell * 0.78, topC, ly.side, alpha);
+        }
+      }
+    });
+
+    if (e > 0.65) {
+      pushTag(0, 2.05, 0, "✓ 해상도 r의 단일 결합 3D 맵 S_r(x^q) 완성!", "#a5b4fc", 12);
+    }
+  }
+
+  // STEP 12: 4 Upsampled Resolution Maps collapse onto the Real Query Image via Rényi OWA -> Final 3D Defect Ridge!
+  function scene12(p, t) {
+    const e = easeInOut(p);
+    const sz = 4.4, gridN = 10, cell = sz / gridN;
+    const baseY = -2.1;
+
+    // Base Real Query Image lying flat on XZ
+    drawGrid3D(queryTex, 0, baseY, 0, sz, 1, 0, "XZ", 0, "#38bdf8", 0.98);
+    pushTag(0, baseY - 0.55, sz / 2 + 0.65, "실제 쿼리 이미지 + 최종 결함 3D 투영 A(x^q)", "#38bdf8");
+
+    const stacks = [
+      { y0:  3.1, col: "#38bdf8", lbl: "r=448 (넓은 결함)" },
+      { y0:  1.8, col: "#14b8a6", lbl: "r=672" },
+      { y0:  0.5, col: "#818cf8", lbl: "r=896" },
+      { y0: -0.8, col: "#f59e0b", lbl: "r=1120 (미세 스크래치)" }
+    ];
+
+    stacks.forEach((sk, si) => {
+      const y = lerp(sk.y0, baseY + 0.06, e);
+      const alpha = lerp(0.82, 0.14, e);
+      pushQuad([[-sz / 2, y, -sz / 2], [sz / 2, y, -sz / 2], [sz / 2, y, sz / 2], [-sz / 2, y, sz / 2]], "rgba(15,23,42,0.36)", sk.col, 1.3, alpha);
+      if (e < 0.72) pushTag(-sz / 2 - 1.55, y + 0.15, 0, sk.lbl, sk.col, 10);
+    });
+
+    // Vertical Rényi sorting beams onto actual scratch & pit coordinates
+    const spots = [[sz * 0.14, -sz * 0.15], [-sz * 0.17, sz * 0.18]];
+    spots.forEach(([dx, dz]) => {
+      pushBeam([dx, lerp(3.4, baseY + 1.8, e), dz], [dx, baseY + 0.05, dz], "#fb7185", 2.6, true, t * 40, 0.9);
+    });
+
+    // Final 3D Defect Mountain rising directly out of the real scratch & pit!
+    for (let r = 0; r < gridN; r++) {
+      for (let c = 0; c < gridN; c++) {
+        const m = defectMask[Math.floor(r / gridN * MASK_N) * MASK_N + Math.floor(c / gridN * MASK_N)];
+        if (m < 0.25) continue;
+        const cc = m > 0.55 ? 0.96 : m; // 8-connected component max fill
+        const h = cc * lerp(0.25, 1.75, e);
+        const bx = -sz / 2 + (c + 0.5) * cell, bz = -sz / 2 + (r + 0.5) * cell;
+        pushBar(bx, baseY + 0.03, bz, cell * 0.85, h, cell * 0.85, heatColor(cc), "#9f1239", 0.92);
+      }
+    }
+
+    if (e > 0.6) {
+      pushTag(sz * 0.14, baseY + 2.25, -sz * 0.15, "🔴 스크래치 결함 정확 국소화!", "#fda4af", 11.5);
+    }
+  }
+
+  const SCENES = [
+    scene01, scene02, scene03, scene04, scene05, scene06,
+    scene07, scene08, scene09, scene10, scene11, scene12
+  ];
+
+  // =========================================================================
+  // 5. 60FPS RENDER LOOP
+  // =========================================================================
+  let last = performance.now();
+  const STEP_ANIM_SEC = 3.2; // Smooth 3.2s micro-animation per step
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    st.t += dt;
+    st.stepElapsed += dt;
+    const animDur = st.step === 3 ? 5.2 : STEP_ANIM_SEC;
+    st.phaseT = clamp01(st.stepElapsed / animDur);
+
+    const pf = document.getElementById("progFill");
+    if (pf) pf.style.width = `${Math.round(st.phaseT * 100)}%`;
+
+    if (cam.autoOrbit && !cam.drag) cam.tyaw += dt * 0.26;
+    if (st.playing && st.stepElapsed > 6.0) {
+      goStep(st.step + 1);
+    }
+
+    const k = 1 - Math.exp(-dt * 5.2);
+    cam.yaw   += (cam.tyaw   - cam.yaw)   * k;
+    cam.pitch += (cam.tpitch - cam.pitch) * k;
+    cam.dist  += (cam.tdist  - cam.dist)  * k;
+    cam.tx    += (cam.ttx    - cam.tx)    * k;
+    cam.ty    += (cam.tty    - cam.ty)    * k;
+    cam.tz    += (cam.ttz    - cam.tz)    * k;
+
+    const bg = ctx.createRadialGradient(W * 0.44, H * 0.45, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    bg.addColorStop(0, "#101a30"); bg.addColorStop(1, "#050811");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    Q.length = 0;
+    drawFloor();
+    SCENES[st.step](st.phaseT, st.t);
+
+    Q.sort((a, b) => b.z - a.z);
+    for (let i = 0; i < Q.length; i++) Q[i].draw();
+
+    requestAnimationFrame(loop);
+  }
+
+  buildTimeline();
+  goStep(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

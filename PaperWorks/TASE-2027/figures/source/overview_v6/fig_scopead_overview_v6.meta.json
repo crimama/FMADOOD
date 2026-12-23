@@ -1,0 +1,73 @@
+{
+  "figure": "ScopeAD overview, T-ASE Korean edition",
+  "inputs_and_output": {
+    "dataset": "MVTec AD 2",
+    "class": "wallplugs",
+    "shots": 2,
+    "seed": 0,
+    "support_manifest": "configs/methods/VOID_support_2.json",
+    "support": [
+      "train/good/086_regular.png",
+      "train/good/177_regular.png"
+    ],
+    "query": "test_public/bad/010_shift_1.png",
+    "qualitative_figure": "figures/exp26_qualitative_comparison.pdf",
+    "image_xrefs": {
+      "query": 28,
+      "scopead_final": 32
+    },
+    "experiment": "results/remote_runs/dsba4/tase2027_rebuttal_20261212/exp26_qualitative_metadata.json",
+    "display": "Existing postprocessed map; inferno, clipped to [0,2] in units of calibration-normal Q99 (1.036472). Display only, distinct from bank Q95.",
+    "thumbnail_sha256": {
+      "010_shift_1.png": "207f7f14f6144ee4ad93c26b468234fbe92a597a4ce4182c503ebdf125f7cfd8",
+      "010_shift_1_scopead.png": "158a1694f7f7a2268e4baaffb35a2ffc78307b0c03e7c02fe8c504c8a80fc0e8",
+      "086_regular.png": "953ab32b00aa597e88a510da37a33f45e8fcb883fee858bee3dc6e533a11c6c9",
+      "177_regular.png": "9524584fb5c93bdc668d2ee4a10c0563878614c6c319ea11c83cd0f3b26d7fc7"
+    }
+  },
+  "schematic": "Views, prototype neighborhoods, reference strips, scores and ranks illustrate the equations; these are not measurements of the pictured query.",
+  "layers": [
+    5,
+    11,
+    23
+  ],
+  "layer_weights": [
+    0.125,
+    0.5,
+    0.5
+  ],
+  "resolutions": [
+    448,
+    672,
+    896,
+    1120
+  ],
+  "banks": 12,
+  "support_energy_quantile": 0.95,
+  "rank_weights_ascending": [
+    0.0625,
+    0.14583333333333334,
+    0.2708333333333333,
+    0.5208333333333334
+  ],
+  "font": "Times New Roman",
+  "assets": "source/overview_v4",
+  "illustrative_scores_by_resolution": {
+    "A": [
+      0.34,
+      0.97,
+      0.14,
+      0.52
+    ],
+    "B": [
+      0.6,
+      0.17,
+      0.96,
+      0.42
+    ]
+  },
+  "illustrative_rank_aggregate_before_fill": [
+    0.704375,
+    0.734375
+  ]
+}

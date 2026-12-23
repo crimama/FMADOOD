@@ -1,0 +1,32 @@
+\section{Related Work}
+\label{sec:related}
+
+When defects are localized with a few normal images, it matters which normal patterns a query patch is compared with and how the scores obtained from different observations are combined.
+From this perspective, we review existing reference matching and multi-scale score fusion methods, and then studies on anomaly detection under acquisition shifts and on low-FPR localization.
+
+\subsection{Reference Matching in Few-Shot Anomaly Detection}
+\label{sec:related:matching}
+
+Industrial anomaly detection models normal appearance with patch distributions~\cite{padim}, teacher--student feature discrepancies~\cite{rd4ad}, or discriminative embeddings learned from simulated defects~\cite{draem}. Few-shot anomaly detection locates defects with a few normal reference images.
+To compensate for the limited references, prior work learns geometric alignment between images~\cite{regad} or separates normal and anomalous patterns with vision--language priors~\cite{winclip,promptad}. Other methods meta-learn comparison rules or prompts on auxiliary data~\cite{inctrl,anomalyclip} or compare unlabeled test images with one another~\cite{musc}.
+Methods that, like ours, use only a few normal images and frozen pretrained features measure the deviation by nearest-neighbor distance~\cite{patchcore,anomalydino,superad}, reconstruction error~\cite{fastrecon}, or subspace projection distance~\cite{subspacead}.
+Frozen features require no additional training for a new product~\cite{anomalydino,superad}. A previous analysis on MVTec AD~2~\cite{fewshotad2baseline} compared layers and support sizes at a fixed resolution. We also vary the input resolution and compare the separability of each observation.
+
+Nearest distances and logit free energy are used as out-of-distribution scores~\cite{sun2022knn,liu2020energy}. \method{} selects centers greedily as PatchCore~\cite{patchcore} does but also stores the token share of each cell. Without a separate density model, it computes a saturated free energy from the distances and these shares.
+AnomalyDINO~\cite{anomalydino} adds rotated copies depending on whether the products are aligned, and SubspaceAD~\cite{subspacead} fits a subspace to 30 randomly rotated views of each image. \method{} decides from the support whether to use the rotated candidates and includes in the distance their misfits with the query and with the other supports.
+
+\subsection{Multi-Scale Observations and Score Fusion}
+\label{sec:related:fusion}
+
+Multi-layer and multi-resolution features provide cues from local texture to global context. DPT~\cite{ranftl2021vision} combines ViT features from multiple layers for dense prediction, and S$^2$~\cite{shi2024scaling} applies multi-resolution inputs to a frozen backbone.
+Anomaly detection research has also used features from different layers. PatchCore~\cite{patchcore} concatenates the features of multiple layers into one vector for matching, whereas SuperAD and FreePatch compute anomaly scores for each layer and then combine them~\cite{superad,freepatch}.
+In particular, FreePatch calibrates the score scale of each convolutional layer with normal statistics at a single input resolution.
+
+Building on the observation that the separability of normal and defective regions changes with the input resolution as well as with the layer, we expand the range of observations.
+We search for normal patterns independently in each layer--resolution combination and align the score scale of each observation with the Q95 estimated from the normal support.
+We then apply fixed weights to the layers, which provide context information for the same location, and a per-pixel ordered weighted average~\cite{yager1988owa} to the resolutions, whose defect responses differ from location to location (\cref{sec:method:phase2}).
+
+\subsection{Acquisition Shifts and Low-FPR Localization}
+\label{sec:related:shift}
+
+Changes in the normal distribution can increase false alarms~\cite{cao2023shift}. AeBAD~\cite{aebad} includes background and illumination changes, and MVTec AD~2~\cite{mvtecad2} includes illumination and exposure conditions unseen during training. Unlike AUROC, which summarizes the entire FPR range, AUPIMO~\cite{aupimo} and \AUPRO{} focus on the low-FPR range. We use \AUPRO{} to compare localization performance under each acquisition condition.

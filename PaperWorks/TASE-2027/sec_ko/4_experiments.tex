@@ -1,0 +1,225 @@
+\section{실험}
+\label{sec:experiments}
+
+먼저 획득 조건이 달라질 때 \method{}가 낮은 위양성률에서 결함 영역을 얼마나 정확하게 찾는지 평가한다. 이어서 \cref{fig:intro-ambiguity}에서 정상과 결함이 비슷한 점수를 받은 위치를 다시 살펴보고, 관측별 매칭과 가중 통합이 각각 고점수 모호성과 결함 국소화에 미치는 영향을 분석한다.
+
+\subsection{실험 설정}
+\label{sec:experiments:setup}
+
+\textbf{데이터셋과 서포트.} 본 연구에서는 MVTec AD~2~\cite{mvtecad2}의 \texttt{test\_public}을 주 벤치마크로 사용한다.
+이 데이터셋은 정상 제품의 질감과 배치가 다양하고 미세한 결함을 포함하므로, 제한된 서포트 환경에서 정상 변동과 결함의 분리도를 평가하기에 적합하다.
+또한 동일한 장면을 서로 다른 조명과 노출 조건에서 촬영한 이미지를 제공하므로, 획득 조건 변화에 따른 결함 국소화 성능을 비교할 수 있다.
+
+MVTec AD~\cite{mvtecad}와 VisA~\cite{visa}에서도 기존 방법과 성능을 비교한다. 이 두 데이터셋과 MVTec AD~2는 하이퍼파라미터를 선택하는 과정에서 평가에 사용하였다. 개발에 사용하지 않은 MPDD~\cite{mpdd}와 BTAD~\cite{btad}에는 선택한 설정을 그대로 적용하여 새로운 제품군에서도 성능이 유지되는지 평가한다.
+
+클래스마다 정상 학습 이미지 $N\in\{1,2,4,8,16\}$장을 서포트로 선택하고, 모든 방법에 같은 서포트와 테스트 이미지를 제공한다. 여러 분할을 비교할 때는 테스트 이미지를 고정하고 서포트만 바꾼다. 따라서 분할 간 편차는 서포트 선택에 따른 변동을 나타낸다.
+
+\textbf{평가 지표.} 정상 패치의 오탐을 줄이기 위해 임계값을 높이면 비슷한 점수를 받은 결함도 놓칠 수 있다. 이에 픽셀 위양성률(FPR)이 5\% 이하일 때 결함 영역을 얼마나 정확하게 찾는지 평가한다. 각 결함 영역에서 검출한 픽셀의 비율을 구한 뒤 영역별로 동일한 가중치를 주어 평균한 값을 PRO라 한다. 작은 결함도 큰 결함과 같은 비중으로 평가하기 위해 이 FPR 구간에서 PRO 곡선 아래의 면적을 정규화한 \AUPRO{}를 주 지표로 사용한다. 특정 오탐 수준에서의 비교에는 픽셀 FPR 1\%에서 선형 보간한 PRO(PRO@1\%)를 사용한다. 픽셀 단위 \pAUROC{}는 FPR 5\% 이하에서, 이미지 단위 \IAUROC{}는 전체 구간에서 구한다. 별도 표기가 없으면 각 지표는 클래스별로 계산한 뒤 산술 평균한다.
+
+\textbf{구현과 설정.} 동결된 DINOv2 ViT-L/14~\cite{dinov2}에서 FP16으로 특징을 추출한다. 서포트 한 장당 해상도별 프로토타입 수의 상한 $M$은 기본 뷰에서 2{,}048개, 회전 뷰마다 256개($N=1$이면 512개)다.
+
+기본 하이퍼파라미터는 $\lambda=0.125$, $\beta=0.28$, $\rho_0=0.01$, $V=8$, $\eta=1.35$, $\eta_q=0.4$, $\lambda_q=0.25$, $\lambda_s=1.2$, 척도 하한 $\epsilon=10^{-4}$로 고정하였다.
+모든 데이터셋과 서포트 크기에 동일한 설정을 적용하고, 각 클래스의 메모리 뱅크와 참조 척도는 주어진 정상 서포트만으로 구하였다.
+
+\textbf{비교 방법.} PatchCore~\cite{patchcore}, AnomalyDINO~\cite{anomalydino}, SuperAD~\cite{superad}는 \method{}와 같은 DINOv2 ViT-L/14를 사용한다. PatchCore와 SuperAD는 계층 5, 11, 17, 23을, AnomalyDINO는 계층 23을 사용한다. FastRecon~\cite{fastrecon}, RAD~\cite{rad}, SubspaceAD~\cite{subspacead}는 각각 ResNet-50, DINOv3 ViT-B/16, DINOv2-with-registers ViT-g/14를 사용한다. 이들 여섯 방법은 기본적으로 해상도 1120과 FP32로 평가하며, RegAD~\cite{regad}는 공식 ResNet-18 기반 공간 변환 네트워크와 해상도 224를 사용한다.
+
+\subsection{기존 방법과의 성능 비교}
+\label{sec:experiments:main}
+
+서포트가 적을수록 정상 외관의 다양한 변화를 참조 이미지로 포괄하기 어렵다. 이에 MVTec AD~2에서 서포트 수에 따라 기존 방법과의 성능 차이가 어떻게 달라지는지 살펴본다. 이어서 비교 방법에도 같은 입력 해상도를 제공했을 때와 촬영 조건이 달라졌을 때에도 그 차이가 유지되는지 확인한다.
+
+\textbf{MVTec AD~2의 저-FPR 국소화.} \Cref{tab:mvtec_ad2_fewshot}에서 \method{}는 모든 서포트 크기와 세 지표에서 가장 높은 평균 성능을 기록하였다. 특히 서포트가 적을수록 기존 방법과의 격차가 뚜렷하게 벌어졌다. SuperAD(1120) 대비 \AUPRO{} 향상 폭은 16-shot의 5.94\,pp에서 1-shot의 10.84\,pp로 두 배 가까이 커졌으며, \method{}의 1-shot 평균 \AUPRO{}(57.15\%)는 16장 서포트를 사용한 SuperAD(55.89\%)와 PatchCore(52.73\%)보다도 높았다. 1-shot과 2-shot에서는 서포트 선택에 따른 분할 간 편차가 상대적으로 컸지만, 다섯 서포트 크기와 세 분할의 15개 조합 모두에서 SuperAD(1120)를 일관되게 앞섰다. 이는 서포트가 희소해 단일 관측의 고점수 모호성이 커지는 환경일수록 다중 관측 확장과 불확실성 제어가 저-FPR 국소화에 더 크게 기여함을 보여준다.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\caption{MVTec AD~2의 입력 해상도별 성능(세 분할 평균, \%). 비교 방법의 4-res는 해상도 448, 672, 896, 1120에서 얻은 이상 맵을 평균한 결과다. $\ast$: ViT-g/14.}
+\label{tab:baseline_multires_main}
+\input{tables_ko/baseline_multires}
+\end{table}
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\caption{MVTec AD~2의 획득 조건별 \AUPRO{}(세 분할 평균, \%). Unshifted는 학습 때와 같은 조건, Shifted는 조명이나 노출이 달라진 조건을 뜻한다. Shifted의 성능은 과노출, 저노출 및 기타 변화 조건별 결과를 클래스 내에서 먼저 평균한 뒤 전체 클래스에 걸쳐 평균했다.}
+\label{tab:condition}
+\input{tables_ko/condition}
+\end{table}
+
+\textbf{다중 해상도 사용의 영향.} \Cref{tab:mvtec_ad2_fewshot}의 격차에는 \method{}만 여러 해상도를 사용한 효과도 섞여 있으므로, SuperAD와 SubspaceAD에도 동일한 네 해상도를 적용하고 해상도별 이상 맵을 단순 평균해 비교하였다(\cref{tab:baseline_multires_main}). 결과는 방법에 따라 뚜렷이 갈렸다. SuperAD는 4-res 적용으로 성능이 향상되어 2-shot 격차가 8.84\,pp에서 5.88\,pp로 줄었지만 16-shot에서도 여전히 3.51\,pp의 차이가 남았고, SubspaceAD는 오히려 \AUPRO{}가 2-shot과 16-shot에서 각각 2.54\,pp, 2.91\,pp 낮아졌다. 즉, 입력 해상도를 늘리는 것만으로는 저-FPR 국소화 이득이 자동으로 보장되지 않으며, 척도 정렬과 불확실성 제어 없이 단순 평균하면 해상도별 오탐이 섞여 성능이 떨어질 수도 있다.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig_mechanism_analysis.pdf}
+\caption{MVTec AD~2에서 관측 확장과 매칭이 클래스별 성능에 미친 영향(\cref{tab:hsa_direct}, 2-shot). (a) 단일 관측과 12개 관측 평균의 고점수 구간 AUROC. (b) 최근접 거리를 질량 가중 SFE로 바꾸었을 때와 (c) 여기에 자세 인식 매칭을 추가했을 때의 PRO@1\% 변화량.}
+\label{fig:mechanism}
+\end{figure*}
+
+\textbf{획득 조건 변화의 영향.} 학습 때와 동일한 조건(Unshifted)과 조명·노출이 달라진 조건(Shifted)을 나누어 보면 방법 계열별 강건성 차이가 선명하게 드러난다(\cref{tab:condition}). 더 큰 ViT-g/14 백본을 쓰는 SubspaceAD는 Unshifted에서 \method{}에 근접한 \AUPRO{}(2-shot 58.86\%, 16-shot 63.10\%)를 보였으나, Shifted 조건에서는 각각 9.21\,pp, 10.73\,pp 급락하였다. 반면 \method{}는 Shifted에서의 하락 폭이 1.15\,pp(2-shot)와 1.53\,pp(16-shot)에 그쳐 두 조건 모두 최고 성능을 유지하였다. 같은 패치 매칭 계열인 SuperAD(1120) 역시 조건 변화에 따른 하락 폭 자체는 비슷해 2-shot 격차가 Unshifted 8.52\,pp, Shifted 8.47\,pp로 유지되었는데, 이는 \method{}가 부분공간 기반 방법의 조건 취약성을 피하면서도 패치 매칭 계열 대비 일관된 국소화 우위를 지킨다는 점을 보여준다.
+
+\subsection{다중 관측을 통한 고점수 모호성 완화}
+\label{sec:experiments:hsa_direct}
+
+\Cref{fig:intro-ambiguity}에서는 한 관측에서 비슷한 고점수를 받은 정상 영역과 결함 영역이 다른 해상도에서 서로 다른 반응을 보였다. 이 절에서는 이러한 차이가 실제로 고점수 모호성(HSA)을 완화하는지 확인한다. 기준 관측에서 점수가 겹친 픽셀을 고정하고 단일 관측, 12개 관측의 단순 평균, 최종 \method{}의 고점수 구간 분리도와 전체 이미지 결함 국소화 성능을 함께 비교한다.
+
+\textbf{고점수 구간에서의 분리도.} 먼저 단일 관측에서 정상과 결함이 비슷한 고점수를 받아 구분되지 않는 위치(HSA)를, 다른 계층·해상도 관측을 함께 사용하면 실제로 분리할 수 있는지 검증한다. 이를 위해 MVTec AD~2의 2-shot에서 기준 관측(L23/1120)이 비슷한 고점수를 부여한 정상·결함 픽셀만 고정한 뒤(\cref{fig:intro-ambiguity}(c)), 선별된 정상·결함 픽셀 쌍에서 결함의 점수가 더 높을 확률인 구간 AUROC(동점은 절반 계산)를 비교하였다. \Cref{tab:hsa_direct}와 \cref{fig:mechanism}(a)에서 12개 관측의 최근접 거리를 단순 평균하자 고점수 구간 AUROC는 기준 관측의 58.13\%에서 83.28\%($+25.15$\,pp)로 상승하여 8개 클래스 모두에서 분리도가 개선되었으며, 전체 이미지의 \AUPRO{}와 PRO@1\%도 각각 37.77\%에서 52.98\%($+15.21$\,pp), 29.19\%에서 44.14\%($+14.95$\,pp)로 향상되었다. 여기에 척도 정렬, 불확실성 제어, 가중 통합을 결합한 최종 \method{}는 고점수 구간 AUROC를 84.93\%($+1.65$\,pp)로 추가 개선하는 동시에, 전체 이미지의 \AUPRO{}와 PRO@1\%를 각각 60.55\%($+7.57$\,pp)와 53.79\%($+9.65$\,pp)로 높였다. 이는 다중 관측 확장이 고점수 구간 분리도와 전체 국소화 성능을 함께 높이며, 이후의 매칭·점수화와 가중 통합이 특히 이미지 전체의 저-FPR 결함 영역 검출을 크게 개선함을 보여준다.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{1.5pt}
+\caption{MVTec AD~2의 구성별 분리도와 국소화 성능(2-shot, 단일 분할). 기준 관측(L23/1120)에서 클래스별 정상 테스트 픽셀 점수의 99백분위수(Q99)를 구하고, Q99의 0.9--1.1배를 고점수 구간으로 정하였다. 첫 두 행은 최근접 거리를 사용한다. 이후 행은 비교를 위해 요소를 누적한 순서이며 실제 추론 순서와 구별된다. 위는 구성별 성능(\%), 아래는 두 구성 간 차이(pp)다.}
+\label{tab:hsa_direct}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+& 고점수 구간 & \multicolumn{2}{c}{전체 이미지} \\
+\cmidrule(lr){2-2}\cmidrule(l){3-4}
+구성 & AUROC & \AUPRO{} & PRO@1\% \\
+\midrule
+단일 관측(L23/1120) & 58.13 & 37.77 & 29.19 \\
+12개 관측 단순 평균 & 83.28 & 52.98 & 44.14 \\
+\quad + Q95 척도 정렬 & 83.43 & 53.36 & 44.10 \\
+\quad + 비대칭 계층 결합과 Rényi 집계 & 83.68 & 55.28 & 46.07 \\
+\quad + 질량 가중 SFE & 83.44 & 59.34 & 50.42 \\
+\quad + 자세 인식 매칭(\method{}) & \textbf{84.93} & \textbf{60.55} & \textbf{53.79} \\
+\midrule
+단일 관측 $\rightarrow$ 12개 관측 평균 & $+25.15$ & $+15.21$ & $+14.95$ \\
+12개 관측 평균 $\rightarrow$ \method{} & $+1.65$ & $+7.57$ & $+9.65$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_matching_sfe_ko.pdf}
+\caption{관측별 매칭과 출현 빈도 가중의 효과(MVTec AD~2, 2-shot, 세 분할 평균). (a)~같은 기본 뷰와 프로토타입에서 세 계층이 이웃을 공유할 때와 독립적으로 선택할 때의 성능. (b)~자세 인식 매칭을 제외한 조건에서 1-NN, 균등 질량 SFE, 빈도 가중 SFE의 결함 면적 비율 $a$별 PRO@1\%(위)와 균등 질량 대비 빈도 가중 SFE의 개선 폭(아래). 클래스와 방법별로 픽셀 FPR이 1\% 이하가 되는 최저 임계값을 사후에 정하고, 각 분할에서 결함을 모아 PRO는 영역별로, 재현율은 결함 픽셀별로 평균하였다. $n$은 분할당 결함 영역 수다.}
+\label{fig:matching_sfe}
+\end{figure}
+
+\subsection{구성 요소별 효과 분석}
+\label{sec:experiments:ablation}
+
+앞서 확인한 성능 향상은 관측 확장, 불확실성 제어, 척도 정렬 및 가중 통합이 함께 작용한 결과다. 예컨대 \cref{tab:hsa_direct}에서 질량 가중 SFE를 추가하자 구간 AUROC는 0.24\,pp 낮아졌지만 PRO@1\%는 4.35\,pp 높아졌다. 다만 이러한 누적 비교에서는 각 요소의 효과가 추가 순서에 따라 달라질 수 있다. 이에 MVTec AD~2, MVTec AD, VisA의 1-shot과 4-shot에서 최종 \method{}의 구성 요소를 하나씩 제거하거나 교체하였다(\cref{tab:module_ablation}). 이어서 이웃 선택, 결함 크기, 점수 결합 방식에 따른 차이를 별도로 살펴보았다.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{1.6pt}
+\caption{구성 요소별 \AUPRO{} 변화(단일 분할). 첫 행은 해당 분할에서 측정한 \method{}의 클래스 평균(\%), 나머지 행은 기준 대비 변화량(pp)이다. 마지막 열은 여섯 설정의 평균이다.}
+\label{tab:module_ablation}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}l r r r r r r r}
+\toprule
+& \multicolumn{2}{c}{MVTec AD~2} & \multicolumn{2}{c}{MVTec AD} & \multicolumn{2}{c}{VisA} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+구성 & 1 & 4 & 1 & 4 & 1 & 4 & 평균 \\
+\midrule
+\method{} (\%) & 60.23 & 61.40 & 82.01 & 85.04 & 81.61 & 85.19 & \missing \\
+\midrule
+단일 해상도(672) & $-4.06$ & $-4.63$ & $-1.70$ & $-1.23$ & $-4.65$ & $-3.53$ & $-3.30$ \\
+$F_m$ 대신 $d_m$ & $-3.57$ & $-2.28$ & $-0.73$ & $-0.18$ & $-0.98$ & $-0.25$ & $-1.33$ \\
+뷰 내 균등 질량 & $-2.45$ & $-1.56$ & $-0.17$ & $-0.04$ & $-0.47$ & $0.00$ & $-0.78$ \\
+회전 뷰 없음 & $-3.45$ & $-1.50$ & $-1.53$ & $-0.90$ & $-0.52$ & $-0.23$ & $-1.35$ \\
+패널티·뷰 선별 없음 & $-0.07$ & $-1.98$ & $+0.06$ & $+0.29$ & $-0.26$ & $0.00$ & $-0.33$ \\
+얕은 계층 점수 제외($\lambda=0$) & $-1.62$ & $-1.08$ & $-0.56$ & $-0.32$ & $-0.45$ & $+0.03$ & $-0.67$ \\
+해상도별 산술 평균 & $-0.75$ & $-0.55$ & $+0.32$ & $+0.35$ & $-0.15$ & $-0.23$ & $-0.17$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Phase~1: 관측 확장과 독립 매칭.} \Cref{tab:module_ablation}에서 가장 큰 성능 하락은 다중 해상도를 단일 해상도(672)로 제한했을 때 나타났으며, 여섯 설정 모두에서 \AUPRO{}가 낮아져 평균 하락 폭이 3.30\,pp에 달했다. 그러나 해상도를 줄이면 토큰 수와 점수 집계 방식도 달라진다. 이에 \cref{fig:matching_sfe}(a)에서는 MVTec AD~2의 2-shot에서 기본 뷰의 프로토타입과 12개 관측을 고정한 채, 세 계층이 공통 이웃을 고르는 경우와 계층마다 이웃을 따로 고르는 경우(최근접 거리 단순 평균)를 비교하였다. 계층별 독립 매칭을 적용하면 세 분할 모두에서 \AUPRO{}가 향상되어 평균이 49.43\%에서 51.34\%로 높아졌다.
+
+\textbf{출현 빈도와 결함 크기.} \Cref{tab:module_ablation}에서 SFE를 유지한 채 뷰 내 모든 프로토타입에 같은 질량을 부여하자 평균 \AUPRO{}는 0.78\,pp 낮아졌으나, 함께 측정한 픽셀 단위 \pAUROC{}(표 생략)는 여섯 설정 모두에서 높아졌다. 결함 영역에 같은 비중을 주는 PRO와 달리 픽셀 단위 지표에는 큰 결함의 영향이 더 크다.
+
+이에 자세 인식 매칭을 제외한 조건에서 결함 크기별로 1-NN, 균등 질량 SFE, 빈도 가중 SFE를 비교하였다(\cref{fig:matching_sfe}(b)). 이미지 면적의 0.01\% 미만인 미세 결함에서 1-NN을 빈도 가중 SFE로 바꾸면 PRO@1\%가 31.49\%에서 39.17\%로 높아지며, 양쪽에 모두 SFE와 Q95 보정을 적용한 상태에서 질량만 균등에서 빈도 가중으로 바꾸어도 PRO@1\%가 35.01\%에서 39.17\%($+4.16$\,pp), 픽셀 재현율이 46.01\%에서 49.39\%($+3.37$\,pp)로 세 분할 모두에서 일관되게 향상되었다. 반면 더 큰 두 구간에서는 빈도 가중의 순수 이득이 PRO@1\% 기준 $+0.54$, $+0.15$\,pp로 줄어(0.1\% 이상에서 픽셀 재현율 $-0.12$\,pp), 출현 빈도 가중이 특히 미세 결함 국소화에 집중적으로 기여함을 확인했다.
+
+\textbf{자세 인식 매칭.} 질량 가중 SFE에 자세 인식 매칭을 추가하자 고점수 구간 AUROC는 83.44\%에서 84.93\%로 높아졌다(\cref{tab:hsa_direct}). 그러나 같은 분할에서 PRO@1\%는 \texttt{walnuts}에서 11.12\,pp 높아진 반면 \texttt{wallplugs}에서는 5.13\,pp 낮아졌다(\cref{fig:mechanism}(c)). 회전 뷰를 추가하는 효과와 그중 일부를 선별하는 효과도 달랐다. \Cref{tab:module_ablation}에서 회전 뷰를 제외하면 여섯 설정 모두에서 \AUPRO{}가 낮아졌다. 반면 회전 뷰를 유지하고 뷰 선별과 거리 패널티만 제거하면 MVTec AD~2에서는 \AUPRO{}가 낮아졌으나 MVTec AD에서는 소폭 높아졌다.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{척도 정렬과 해상도 집계 방식에 따른 \AUPRO{}(\%, 세 서포트 분할 평균). 세 벤치마크의 35개 클래스에 같은 가중치를 주었다. 차이는 반올림 전 수치로 계산하였다.}
+\label{tab:calibration_fusion}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+척도 정렬 & 해상도 집계 & 1-shot & 4-shot \\
+\midrule
+없음 & 산술 평균 & 76.11 & 78.99 \\
+없음 & Rényi 순위 집계 & 76.06 & 78.80 \\
+\midrule
+Q95 & 산술 평균 & 76.27 & 79.30 \\
+Q95 & Rényi 순위 집계 & \textbf{76.38} & \textbf{79.37} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Phase~2: 척도 정렬과 가중 통합.} Phase~2에서는 계층별 가중치와 척도 정렬--순위 집계의 상호작용을 검증하였다. 먼저 \cref{tab:module_ablation}에서 얕은 계층을 제외하면 여섯 설정 중 다섯 설정에서 \AUPRO{}가 낮아졌다. 이에 별도의 가중치 민감도 분석(세 벤치마크 단일 분할)으로 얕은 계층의 비중만 바꾸어 비교한 결과, $\lambda=0.125$가 균등 가중치($\lambda=0.5$)보다 35개 클래스 평균 \AUPRO{}에서 1-shot과 4-shot 각각 1.56, 1.26\,pp 높았다. 반면 $\lambda=0.25$와의 차이는 각각 0.04, 0.12\,pp였다. 얕은 계층을 포함하되 두 깊은 계층보다 낮은 비중을 두는 설정에서 성능이 비슷했다.
+
+해상도별 점수의 척도가 다르면 정상 패치에도 큰 점수를 주는 해상도가 순위 집계에서 높은 가중치를 받을 수 있다. 이를 확인하기 위해 척도 정렬 여부와 해상도 집계 방식을 교차하여 비교하였다(\cref{tab:calibration_fusion}). 35개 클래스 평균에서 척도 정렬을 생략하면 산술 평균이 앞섰지만, Q95로 척도를 맞추면 순위 집계의 \AUPRO{}가 1-shot과 4-shot에서 각각 0.12, 0.07\,pp 높았다. 표에는 전체 평균만 제시했으나 데이터셋별 세부 결과에서는 방향이 달랐다. Q95 정렬 후 MVTec AD~2에서는 순위 집계가 각각 0.67, 0.62\,pp 높았으나 MVTec AD에서는 산술 평균이 각각 0.27, 0.35\,pp 높았다.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_qualitative_ko.pdf}\par\nointerlineskip
+\includegraphics[width=\columnwidth]{figures/fig_threshold_legend_ko.pdf}
+\caption{MVTec AD~2의 성공 및 실패 사례(2-shot). 첫 열에는 흰 사각형 안의 결함을 확대하고 정답 경계를 붉은 선으로 표시하였다. 색은 각 방법의 픽셀 점수를 별도 정상 이미지 16장에서 구한 Q99로 나눈 값이다. 각 맵 아래에는 Q99를 임계값으로 적용한 PRO와 실제 픽셀 FPR(\%)을 표시하였다.}
+\label{fig:qualitative}
+\end{figure}
+
+\subsection{다른 산업 데이터셋에서의 평가}
+\label{sec:experiments:generalization}
+
+MVTec AD~2에서 확인한 국소화 성능이 다른 산업 데이터셋에서도 나타나는지 살펴보고, 개발에 사용하지 않은 제품에 대한 일반화 성능을 평가한다.
+
+\begin{table*}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{MVTec AD와 VisA의 서포트 크기별 \AUPRO{}(단일 분할, \%). 굵은 글씨와 밑줄은 각각 1위와 2위다.}
+\label{tab:mvtec_visa_fewshot}
+\input{tables_ko/mvtec_visa}
+\end{table*}
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{1pt}
+\caption{개발 미사용 데이터셋(MPDD, BTAD)의 평균 성능(\%). 다섯 서포트 크기(1, 2, 4, 8, 16-shot)와 세 분할의 15개 조합에 같은 가중치를 주었다. PRO, pAUC, I-AUC는 각각 \AUPRO{}, \pAUROC{}, \IAUROC{}를 뜻한다.}
+\label{tab:unseen_mpdd_btad}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}l*{3}{c}@{\hspace{4pt}}*{3}{c}@{}}
+\toprule
+& \multicolumn{3}{c}{MPDD} & \multicolumn{3}{c}{BTAD} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+방법 & PRO & pAUC & I-AUC & PRO & pAUC & I-AUC \\
+\midrule
+PatchCore(1120) & 69.61 & \missing & \missing & \underline{66.22} & \missing & \missing \\
+SuperAD(1120) & 77.16 & \missing & \missing & 63.97 & \missing & \missing \\
+SuperAD(4-res) & \underline{79.33} & 87.85 & 83.42 & 63.54 & \textbf{88.89} & 97.35 \\
+\midrule
+\textbf{\method{}} & \textbf{81.11} & \textbf{88.84} & \textbf{87.15} & \textbf{66.55} & 88.50 & \textbf{97.88} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{MVTec AD와 VisA.} \Cref{tab:mvtec_visa_fewshot}의 단일 분할에서 \method{}는 열 가지 설정 중 네 설정에서 1위, 여섯 설정에서 2위였다. 두 데이터셋 모두 1-shot과 2-shot에서는 더 큰 ViT-g/14 백본을 쓰는 SubspaceAD가 앞섰으나, 서포트가 늘어난 8-shot에서는 \method{}가 가장 높은 \AUPRO{}를 기록했다.
+
+\textbf{MPDD와 BTAD.} 하이퍼파라미터 선택에 사용하지 않은 두 데이터셋에서도 선택한 설정을 그대로 적용했을 때 \method{}는 각각 81.11\%와 66.55\%로 평균 \AUPRO{} 1위를 기록했다(\cref{tab:unseen_mpdd_btad}). 다만 샷별 세부 결과에서는 BTAD의 8-shot과 16-shot에서 PatchCore가 앞섰고, BTAD의 \pAUROC{}는 모든 샷에서 SuperAD(4-res)가 앞섰다.
+
+\subsection{산업 적용 관점의 평가}
+\label{sec:experiments:deployment}
+
+촬영 조건이 달라져도 기존 임계값으로 결함을 검출하면서 오경보를 억제할 수 있는지 살펴보고, 제품별 참조 구축과 이미지당 추론에 드는 비용을 비교한다.
+
+\textbf{고정 임계값에서의 탐지 성능.} 앞선 저-FPR 비교와 별도로, 실제 운영처럼 고정된 임계값에서도 국소화 성능이 유지되는지 추가 평가하였다. MVTec AD~2의 단일 분할에서 클래스마다 서포트와 겹치지 않는 정상 학습 이미지 16장을 임계값 설정에만 사용하였다. 이 이미지에서 구한 각 방법의 픽셀 점수 Q99와 이미지 점수 Q95를 촬영 조건에 관계없이 적용하였다.
+16-shot의 Shifted 조건에서 \method{}와 SuperAD(1120)의 실제 픽셀 FPR은 모두 2.13\%였으며 PRO는 각각 63.47\%와 57.11\%였다. 반면 촬영 조건이 Unshifted에서 Shifted로 바뀌자 \method{}의 이미지 FPR은 4.89\%에서 31.06\%로 높아졌다. 결함 영역을 넓게 검출하더라도 정상 제품을 잘못 판정하는 비율은 촬영 조건에 따라 크게 달라질 수 있다.
+
+이러한 결함 검출과 오탐 사이의 트레이드오프는 \cref{fig:qualitative}의 2-shot 정성 사례에서도 확인된다. \method{}는 SuperAD(4-res)가 놓친 \texttt{fabric}의 미세 결함을 검출했으나 픽셀 FPR도 높아졌다. \texttt{walnuts}에서는 오탐을 줄이면서 결함 영역을 더 넓게 검출한 반면, \texttt{can}의 미세 결함은 두 방법 모두 놓쳤다.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\caption{MVTec AD~2의 계산 비용(Tesla V100 32\,GB, 클래스당 검사 이미지 32장). 시간은 클래스 평균이며, 메모리는 참조 구축과 추론 중 기록한 최대 GPU 메모리 사용량이다. SuperAD는 FP32로, \method{}는 FP16으로 특징을 추출하였다.}
+\label{tab:timing}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrr@{}}
+\toprule
+Shot & 방법 & 참조 구축(s) & 추론(s/장) & 메모리(GiB) \\
+\midrule
+4 & SuperAD(1120) & 13.87 & 3.88 & 4.27 \\
+  & SuperAD(4-res) & 23.85 & 6.87 & 6.19 \\
+  & \method{} & 64.92 & 2.07 & 4.37 \\
+\midrule
+16 & SuperAD(1120) & 54.55 & 5.64 & 15.50 \\
+   & SuperAD(4-res) & 95.69 & 9.77 & 24.91 \\
+   & \method{} & 280.21 & 2.39 & 14.76 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{계산 비용.} \method{}는 제품별로 메모리 뱅크를 구축하고 관측별 참조 척도를 추정한 뒤, 같은 제품의 모든 검사 이미지에 이를 공통으로 활용한다.
+\Cref{tab:timing}에서 서포트를 4장에서 16장으로 늘리면 클래스당 참조 구축 시간은 64.92초에서 280.21초로 길어지지만, 장당 추론 시간은 2.07초에서 2.39초로 완만하게 증가한다. 이는 SuperAD(1120)(3.88--5.64초)보다 약 2배, SuperAD(4-res)(6.87--9.77초)보다 3--4배 빠르며, 16-shot 최대 메모리도 SuperAD(4-res)의 24.91\,GiB 대비 14.76\,GiB로 낮다. 이러한 추론 속도 및 메모리 이점은 특징 추출 정밀도 차이(FP16 대 FP32)에 더해, 4개 계층 대신 3개 계층을 사용하고 뷰별 프로토타입 수 상한($M$)으로 메모리 뱅크를 압축하며 추론 시 자세가 맞지 않는 회전 뷰를 사전에 배제한 결과다.

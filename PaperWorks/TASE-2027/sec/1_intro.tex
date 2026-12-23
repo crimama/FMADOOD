@@ -1,0 +1,54 @@
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_intro_motivation.pdf}
+\caption{Ambiguity of a single observation and cues from other observations (MVTec AD~2, 2-shot).
+(a, b) A normal region N and a defective region D in Sheet metal \texttt{007\_shift\_2} were selected post hoc; they have similar scores in the reference observation (L23/1120) and clearly different responses across resolutions.
+(a) Mean score of each region in the reference observation. \emph{Raw / Q99} is the uncalibrated score divided, for this post hoc analysis, by the 99th percentile of the normal test pixel scores of the class.
+(b) Distance maps and mean scores of the same regions at each resolution. The scales of the observations are calibrated with the 95th percentile (Q95) obtained from the normal support.
+(c) Pixels whose scores in the reference observation lie between 0.9 and 1.1 times the class-wise Q99 were selected. In each observation, the ratio of the mean defect score to the mean normal score of these pixels (D/N) was computed for each class and averaged.}
+\label{fig:intro-ambiguity}
+\end{figure}
+
+\IEEEPARstart{I}{n} high-mix, low-volume production, defect samples are difficult to collect for each product. Few-shot anomaly detection locates defects with a few normal reference images. A representative approach stores normal patch features extracted from a frozen pretrained backbone~\cite{dinov2} and judges anomalies by the nearest-neighbor distance of each test patch~\cite{patchcore,anomalydino,superad}.
+In actual inspection, however, product surface texture, pose, illumination, and exposure can differ from those of the normal reference images~\cite{aebad,mvtecad2}.
+A normal patch that then finds no similar neighbor in the memory bank can receive an anomaly score as high as that of a defective patch.
+We call this phenomenon, in which normal variations and defects overlap in the high-score range and a single distance value cannot separate them, \textit{High-Score Ambiguity} (HSA; \cref{fig:intro-ambiguity}).
+Raising the decision threshold to lower the false-positive rate (FPR) can then also miss the defects in the same range~\cite{aupimo}.
+
+Even at the same location, the context that a feature reflects differs with the backbone layer~\cite{raghu2021vision,ranftl2021vision}.
+In addition, the higher the input resolution, the smaller the area that one patch covers in the original image~\cite{shi2024scaling,fu2024featup}.
+We define each combination of backbone layer and input resolution as an \textit{observation} and examine how normal and defective regions that receive similar scores in one observation are separated in other observations.
+To this end, we compared the scores of the same locations across observations on MVTec AD~2~\cite{mvtecad2}, which has diverse normal appearance and includes illumination and exposure conditions that differ from those of the training images.
+In \cref{fig:intro-ambiguity}(b), lowering the input resolution decreased the score of the normal region, whereas it increased the score of the defective region.
+In \cref{fig:intro-ambiguity}(c), the ratio of the mean defect score to the mean normal score (D/N) was 1.02 in the reference observation (L23/1120) but rose to 1.12--1.49 in the other 11 observations.
+Widening the range of observations can thus provide additional cues that separate normal variations from defects that were hard to distinguish in one observation.
+
+Even with expanded observations, however, judging normality in each observation by the nearest distance alone has limitations.
+A normal patch can receive a high anomaly score when the pose of the product differs from that in the support, because it finds no similar normal pattern.
+Conversely, a defective patch can receive a low anomaly score when it happens to resemble a normal pattern that appears only rarely in the support.
+It is therefore necessary to secure separation cues from diverse observations and, at the same time, to consider in which pose and how often each normal pattern appears in each observation.
+
+Based on these findings, we propose \method{}, a multi-observation anomaly detection framework that consists of four stages: \textit{expansion--matching--alignment--integration}.
+First (\textit{expansion}), \method{} widens the observation space with combinations of multiple layers and input resolutions to secure diverse receptive fields and context cues (\textit{observation expansion}).
+In each observation, it aggregates similar normal patches into mass-weighted prototypes that preserve the occurrence frequency of normal patterns.
+It also decides from the normal support whether to add rotated views, which widens the range of product poses that can be observed.
+Second (\textit{matching}), it selects the views that fit the pose of the query and then searches for the nearest normal pattern independently in each observation.
+Here, it adds a pose-misfit penalty to the matching distance and computes each patch's anomaly score with a saturated free energy that accounts for how often similar normal patterns occur.
+Third (\textit{alignment}), because the range of scores that normal patches receive differs with the layer and resolution, the same score can have a different meaning in each observation.
+\method{} therefore aligns each observation's score scale using the 95th percentile (Q95) of its normal-support score distribution.
+Fourth (\textit{integration}), it combines the scores while distinguishing the layers, which represent the same patch position with different contexts, from the resolutions, which change the area that a patch covers.
+Within a resolution, it gives larger weights to the deeper layers, and across resolutions, it applies per-pixel Rényi rank-weighted aggregation, which raises the contribution of the resolution with the clearest defect response at each location.
+
+We evaluated \method{} on several industrial anomaly detection benchmarks without additional training.
+On MVTec AD~2, which exhibits large acquisition shifts, \method{} outperformed SuperAD (1120) in class-mean \AUPRO{} across all 15 combinations of five support sizes and three splits, with three-split mean gains of 5.94--10.84 percentage points (pp).
+Even against SuperAD using the same four resolutions, the \AUPRO{} averaged over three splits was 5.88\,pp and 3.51\,pp higher at 2 and 16 shots, respectively.
+
+Our contributions are as follows.
+\begin{itemize}
+    \item \textbf{Definition and analysis of high-score ambiguity (HSA):} We define HSA as the phenomenon in which normal variations and defects overlap in the high-score range of a single observation in few-shot anomaly detection. We set the high-score band with reference observations of different layers and resolutions and analyze how the separability of normal and defective pixels and the false positives and misses at the same locations change before and after observation expansion (\cref{fig:intro-ambiguity}, \cref{sec:experiments:hsa_direct}).
+    \item \textbf{Multi-observation matching with pose and occurrence frequency:} We propose \method{}, which expands the layers and input resolutions of a frozen backbone into independent matching units without additional training. In each observation, it preserves the occurrence frequency of normal patterns with mass-weighted prototypes and evaluates the normality of each patch with pose-aware matching and a saturated free energy. At the same resolution, we compare the localization performance when the layers share their neighbors and when each layer selects its neighbors independently.
+    \item \textbf{Per-observation scale alignment and layer- and resolution-specific score integration:} We propose an integration scheme that calibrates the score scale of each observation from the normal support alone and combines fixed layer weights with per-pixel rank weights over resolutions. Applying the same configuration to several industrial anomaly detection benchmarks, we analyze the effect of each component and how the performance changes with the number of supports and the acquisition condition.
+\end{itemize}

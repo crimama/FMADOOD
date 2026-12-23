@@ -1,0 +1,112 @@
+\section{Method}
+\label{sec:method}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_scopead_overview_submission.pdf}
+\caption{Conceptual overview of \method{} (MVTec AD~2 \texttt{walnuts} class, 2-shot).
+From a frozen DINOv2 ViT-L/14 backbone across three layers ($l\in\{5,11,23\}$) and four resolutions ($r\in\{448,672,896,1120\}$), 12 observations are extracted.
+\textbf{Phase~1 (Expansion \& Uncertainty)} mitigates (a)~pose uncertainty via a class gate and per-query view selection, and (b)~frequency uncertainty via mass-weighted prototypes and saturated free energy (SFE), penalizing chance matches to rare normal patterns to produce 12 score maps $F_m$.
+\textbf{Phase~2 (Scale Alignment \& Integration)} (c)~aligns per-observation score scales using the normal-score 95th percentile (Q95), (d)~combines layers asymmetrically and aggregates resolutions via pixel-wise rank weights, and (e)~applies 8-connected region correction to obtain the anomaly map $A(x^q)$ and top-$1\%$ image score $s(x^q)$.}
+\label{fig:method}
+\end{figure*}
+
+\method{} mitigates HSA by using the differences that appear in other observations even when normal variations and defects receive similar scores in one observation.
+\Cref{fig:method} illustrates the overall flow of Phase~1, which controls the uncertainties introduced by observation expansion, and Phase~2, which aligns and integrates heterogeneous observation scores.
+
+\subsection{Problem Setup and Overall Inference}
+\label{sec:method:overview}
+
+Given a normal support $\mathcal{S}=\{x_i^s\}_{i=1}^N$, \method{} produces two outputs for a query image $x^q$ of size $H\times W$.
+The anomaly map $A(x^q)$ indicates the locations of suspected defects at the pixel level, and the image score $s(x^q)$ expresses the degree of anomaly of the whole query as a single value.
+
+Features of the normal support and the query are extracted with a frozen pretrained Vision Transformer (ViT). The patch features extracted at a combination $m=(l,r)$ of a layer $l\in\mathcal{L}=\{5,11,23\}$ and a shorter-side resolution $r\in\mathcal{R}=\{448,672,896,1120\}$ are called an \textit{observation} (12 in total).
+The three layers at the same resolution $r$ share the same grid of patches of size $P\times P$.
+The $\ell_2$-normalized patch feature extracted at position $p$ of this grid is called the token $f_m(x,p)$ of observation $m$.
+
+\textbf{Two-phase structure and execution flow.} With no training or per-query parameter updates, \method{} builds the reference banks and calibration scales once per class from the normal support alone, and applies them uniformly to all queries of that class.
+The method is organized into two phases.
+\textbf{Phase~1 (\cref{sec:method:phase1})} expands normal representations across observations and rotated views while controlling two sources of matching uncertainty---pose mismatch and chance matches to rare patterns---to yield 12 per-observation score maps $F_m$.
+\textbf{Phase~2 (\cref{sec:method:phase2})} aligns the heterogeneous normal score scales via Q95 calibration and integrates the observations according to their complementary roles to produce $A(x^q)$ and $s(x^q)$.
+The complete step-by-step computation procedure and detailed auxiliary formulas are provided in the Supplementary Material.
+
+\subsection{Phase~1: Observation Expansion and Uncertainty-Aware Matching}
+\label{sec:method:phase1}
+
+A few normal supports alone cannot adequately capture the diverse normal appearances encountered in inspected products.
+\method{} therefore expands representations into 12 observations across four resolutions and three layers, and constructs a dedicated memory bank $B_m$ for each observation $m=(l,r)$ to match independently---avoiding the scale dominance that occurs when multi-layer features are concatenated into a single vector~\cite{patchcore}.
+Expanding observations and rotated views, however, introduces two uncertainties:
+(i)~adding rotated views beyond a product's valid pose range can allow misoriented defects to match rotated normal patterns, and (ii)~a defect may happen to match a rare normal pattern in the expanded bank at a small nearest distance.
+Phase~1 suppresses both uncertainties through pose-aware filtering and frequency-weighted scoring.
+
+\textbf{Pose uncertainty: class gate and per-query view selection (\cref{fig:method}(a)).}
+Changing layers and resolutions does not cover unseen product orientations.
+We therefore rotate each support $x_i^s$ with reflection padding to generate $V$ candidate views $\{x^s_{i,v}\}_{v=0}^{V-1}$ including the canonical $0^\circ$ view (with staggered angles across supports).
+Because adding rotated views to orientation-sensitive products can lower defect scores for misassembled parts, a \textit{class gate} decides from the normal support alone whether rotation is permitted.
+Defining the \textit{orientation misfit} $\Delta(a,b)$ as the mean nearest-token cosine distance at layer 23 and resolution 448, for $N\ge 2$ the gate opens if at least one rotated view attains a mean cross-support misfit within $\eta$ times that of the canonical view; otherwise only canonical views are used ($N=1$ always opens).
+
+At inference, each query $x^q$ exhibits a single orientation. We always keep canonical views and exclude rotated views whose misfit to $x^q$ exceeds $(1+\eta_q)$ times the canonical misfit.
+Remaining rotated views also receive a per-observation distance penalty $o_{m,i,v}\ge 0$ proportional to their pose deviation relative to $x^q$ and other supports ($0$ for canonical views; full expression in the Supplementary Material).
+The pose-adjusted distance between query token $f_m(x^q,p)$ and selected prototype $u_{m,k}$, and the resulting nearest distance, are
+\begin{equation}
+\begin{aligned}
+  \delta_{m,k} &= \bigl[1-f_m(x^q,p)^\top u_{m,k}\bigr]_+ + o_{m,i,v}, \\
+  d_m &= \min_k \delta_{m,k}.
+\end{aligned}
+\label{eq:cosine-dist}
+\end{equation}
+
+\textbf{Frequency uncertainty: mass-weighted prototypes and saturated free energy (\cref{fig:method}(b)).}
+Standard $k$-center coreset subsampling~\cite{patchcore} discards how frequently each normal pattern occurs.
+To preserve occurrence frequency while bounding token count, we partition the $T_r^{(i)}$ patch positions at each resolution $r$ once into at most $M$ cells $C_k$ via greedy $k$-center clustering on the joint vector $[\tfrac12 f_{5,r}; f_{11,r}; f_{23,r}]$.
+Each layer $l\in\mathcal{L}$ then builds its own prototypes $u_{l,r,k}^{(i)}$ from its original tokens and records each cell's patch share as its mass $\pi_k^{(i)}$:
+\begin{equation}
+  u_{l,r,k}^{(i)} = \frac{\sum_{p \in C_k} f_{l,r}(x_i^s, p)}{\bigl\| \sum_{p \in C_k} f_{l,r}(x_i^s, p) \bigr\|_2}, \qquad \pi_k^{(i)} = \frac{|C_k|}{T_r^{(i)}}.
+  \label{eq:prototype}
+\end{equation}
+If $T_r^{(i)}\le M$, all tokens are kept with mass $1/T_r^{(i)}$, and view-normalized masses $\pi_k$ are stored in $B_m$.
+
+Because nearest distance $d_m$ alone cannot distinguish a match to a ubiquitous background texture from a chance match to a rare normal pattern, we define the \textit{local normal mass} $\rho_m$ around the nearest match:
+\begin{equation}
+  \log\rho_m(x^q,p) = \log\sum_k \pi_k \exp\!\left(-\frac{\delta_{m,k}-d_m}{\tau_m}\right),
+  \label{eq:local-normal-mass}
+\end{equation}
+where $\tau_m=\max\{\beta\sigma_m,10^{-4}\}$ is a temperature proportional to the median normal nearest distance $\sigma_m$ in observation $m$.
+We then compute the \textit{saturated free energy} (SFE) $F_m$, which preserves $d_m$ when local normal support is sufficient ($\rho_m\ge\rho_0$) and adds an uncertainty penalty only when $\rho_m<\rho_0$:
+\begin{equation}
+  F_m(x^q,p) = d_m + \tau_m\max\bigl\{0,\log\rho_0-\log\rho_m\bigr\}.
+  \label{eq:energy}
+\end{equation}
+Thus, even at equal nearest distance, a patch matching a rare normal pattern receives a higher anomaly score than one matching a frequent normal pattern, yielding 12 independent score maps $F_m$.
+
+\subsection{Phase~2: Scale Alignment and Heterogeneous Integration}
+\label{sec:method:phase2}
+
+The 12 observation score maps $F_m$ from Phase~1 differ in both their normal score scales and the degree to which each layer or resolution highlights a defect.
+Combining them directly allows observations with high normal scores to mask separation cues in other observations, while equal weighting dilutes localized defect responses.
+
+\textbf{Q95 scale alignment (\cref{fig:method}(c)).}
+To estimate the unseen normal score distribution $D_m$ from the normal support without self-matching bias, we apply Leave-Source-Out (LSO) for $N>1$---matching each support $x_i^s$ against the bank $B_m^{\setminus i}$ excluding all views of image $i$---and Leave-Neighborhood-Out (LNO) for $N=1$, excluding tokens within normalized grid distance $0.1$ of position $p$.
+Because HSA occurs in the upper tail of normal scores, we calibrate each observation by the 95th percentile (Q95) of $D_m$:
+\begin{equation}
+  c_m = \max\{\mathcal{Q}_{0.95}(D_m),\epsilon\}, \quad z_m(x^q, p) = \frac{F_m(x^q, p)}{c_m},
+  \label{eq:scale-cm}
+\end{equation}
+where $\epsilon$ is a numerical stability floor. A calibrated score $z_m=1$ represents the upper normal reference scale of observation $m$, not a decision threshold.
+
+\textbf{Asymmetric layer fusion and multi-resolution rank aggregation (\cref{fig:method}(d)).}
+Within each resolution $r$, we anchor on the average of the two deep contextual layers ($l=11,23$) and add the shallow texture layer ($l=5$) with weight $\lambda$ to form $S_r = \lambda z_{5,r} + \tfrac12(z_{11,r}+z_{23,r})$.
+After bilinearly resizing each $S_r$ to $H\times W$, we account for the fact that fine and broad defects peak at different resolutions across pixels by applying a per-pixel ordered weighted average (OWA)~\cite{yager1988owa}.
+Sorting the $R=|\mathcal{R}|$ resolution scores at each pixel $p$ as $S_{(1)}(x^q,p)\le\cdots\le S_{(R)}(x^q,p)$, we aggregate them using normalized Rényi harmonic rank weights~\cite{renyi1953order}:
+\begin{equation}
+  \begin{aligned}
+    a_k &= \sum_{j=1}^{k} \frac{1}{R-j+1}, \qquad w_k = \frac{a_k}{\sum_{j=1}^R a_j}, \\
+    A_{\mathrm{agg}}(x^q,p) &= \sum_{k=1}^R w_k \, S_{(k)}(x^q,p).
+  \end{aligned}
+  \label{eq:scale-renyi-mean}
+\end{equation}
+For $R=4$, the ascending weights are $(\tfrac{1}{16},\tfrac{7}{48},\tfrac{13}{48},\tfrac{25}{48})$, automatically assigning the largest weight $25/48$ to whichever resolution responds most strongly at each pixel without tuning.
+
+\textbf{Region correction and image score (\cref{fig:method}(e)).}
+To prevent weaker pixels inside a defect from being missed under strict thresholds, pixels in $A_{\mathrm{agg}}(x^q)$ at or above its 99th percentile are grouped into 8-connected components and replaced with each component's maximum, yielding the final anomaly map $A(x^q)$.
+Finally, the image score $s(x^q)$ is computed as the mean of the top $1\%$ pixel scores in $A(x^q)$.

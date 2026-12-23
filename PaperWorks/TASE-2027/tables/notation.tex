@@ -1,0 +1,23 @@
+\begin{tabular}{l p{0.7\linewidth}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\mathcal{S}=\{x_1^s,\dots,x_N^s\}$, $x^q$ & Normal support images ($N$ shots) and test query \\
+$\mathcal{L}$, $\mathcal{R}$, $R=|\mathcal{R}|$ & Backbone layers, input resolutions (shorter side), number of resolutions \\
+$m=(l,r)$ & Matching unit: layer $l$, resolution $r$ \\
+$p$, $\tilde p$ & Patch position, and its center normalized by the shorter grid side for LNO. In pixel-level maps, $p$ indexes the output grid. \\
+$f_m(x,p)$ & $\ell_2$-normalized token of image $x$ at position $p$ for unit $m$ \\
+$B_m$, $u_{m,k}$, $\pi_k$, $M$ & Bank of unit $m$, its prototype $k$ and mass, and the number of prototypes per support image and view \\
+$\delta_{m,k}$, $d_m$ & Distance to prototype $k$ including the pose offset, and the nearest distance (\ref{M-eq:cosine-dist}) \\
+$\rho_m$, $\rho_0$, $\tau_m$, $\beta$ & Local normal mass, saturation level, temperature, and temperature factor (\ref{M-eq:energy}) \\
+$F_m(x^q,p)$ & Saturated free energy of a query patch (\ref{M-eq:energy}) \\
+$V$, $\phi_{i,v}$, $o_{i,v}$; $\eta$, $\lambda_q$, $\lambda_s$ & Number of views, angle of view $v$ of support image $i$, its pose offset (\ref{M-eq:pose-offset}); gate ratio and weights of the query and support misfits \\
+$\sigma_m$, $\sigma_0$ & Median eligible nearest distances for unit $m$ and for pose tokens, floored at $10^{-3}$ \\
+$D_m$, $c_m$, $q$ & Support cross-matching energies, reference scale, reference quantile \\
+$z_m(x^q,p)$ & Calibrated score $F_m/c_m$ (\ref{M-eq:scale-cm}) \\
+$\alpha_l$, $\lambda$ & Layer weights and shallow-layer weight (\ref{M-eq:layer-fusion}) \\
+$S_r$ & Layer-fused score map per resolution \\
+$S_{(k)}$, $w_k$ & $k$-th smallest resolution score at a pixel and its rank weight \\
+$A(x^q)$, $s(x^q)$ & Pixel-level anomaly map and image-level score \\
+\bottomrule
+\end{tabular}

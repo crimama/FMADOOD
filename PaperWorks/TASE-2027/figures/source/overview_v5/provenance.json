@@ -1,0 +1,543 @@
+{
+  "figure": "ScopeAD T-ASE Figure 2, v5",
+  "render": {
+    "script": "PaperWorks/TASE-2027/scripts/draw_overview_v5.py",
+    "final_heatmap": "Existing component-filled map. Inferno display range [0, 2.5].",
+    "schematic": "The pose icons, token cells, prototype neighborhoods, and reference distribution illustrate the computation. Their geometry is not measured from the query."
+  },
+  "capture": {
+    "archive": {
+      "path": "/tmp/tase-fig-live/output.npz",
+      "bytes": 355963190,
+      "sha256": "2a9e0126d6ea55105cc464b5e1a1b24095a77969523c2d4398e2fb12d9cf616a"
+    },
+    "archive_included": false,
+    "script": {
+      "path": "/tmp/tase-fig-live/infer.py",
+      "bytes": 1846,
+      "sha256": "e8bec72404dcb04ae5513b81b17541a86e47eca76cebe2663a67842783b25f71"
+    },
+    "run_log": {
+      "path": "/tmp/tase-fig-live/run.log",
+      "bytes": 837,
+      "sha256": "306c2c70f0335695d3f26fd6ee952e531550b5490385c2b3266d222c9c20f715",
+      "summary_line_number": 8,
+      "summary_line": "(2048, 2448) 2.345142126083374 {'image': '/home/hun/Volume/DATA/mvtec_ad_2/walnuts/test_public/bad/006_shift_2.png', 'sigma': 0.2628282520183096, 'ratio': 0.9057172194108936, 'fired': False}"
+    },
+    "config": {
+      "path": "configs/benchmarks/bp_sfe_full_20261122/ad2_bp_sfe_s16.yaml",
+      "bytes": 1948,
+      "sha256": "2c1526d5c01c9cae5ca2be6d24052c30124319c513336152e65a728f23b0455d"
+    },
+    "walnuts_metadata": {
+      "path": "PaperWorks/figures/cache_rsg4_mechanism/overview_walnuts__meta.json",
+      "bytes": 1957,
+      "sha256": "f74aeacb6bf85402ea690a2dadce98a1ee3ececbeeec079197ce38069c6f46a7"
+    },
+    "fixed_support_manifest": {
+      "path": "configs/methods/VOID_support_16.json",
+      "bytes": 9738,
+      "sha256": "bc6a0c851eb3ab50f2fb066d99458bd705050b51c7a6cf726676f6415bda7894"
+    },
+    "method": "bayesian_pose_free_energy",
+    "backbone": "dinov2_vitl14",
+    "seed": 0,
+    "capture_device_argument": "cuda:0",
+    "native_shape_hw": [
+      2048,
+      2448
+    ],
+    "noise_guard": {
+      "image": "/home/hun/Volume/DATA/mvtec_ad_2/walnuts/test_public/bad/006_shift_2.png",
+      "sigma": 0.2628282520183096,
+      "ratio": 0.9057172194108936,
+      "fired": false
+    },
+    "notes": "The script passed the ordered metadata support list directly to fit with masking and rotation disabled in MethodContext. It saved S maps before rank aggregation and A after component fill. No inference was run to create these assets.",
+    "provenance_limit": "Raw image and project file hashes are from this extraction. The capture script and log contain no capture time raw support hashes, model checkpoint hash, or source commit."
+  },
+  "raw_images": {
+    "dataset_root": "/home/hun/Volume/DATA/mvtec_ad_2",
+    "paths_relative_to_dataset_root": true,
+    "class": "walnuts",
+    "query": {
+      "path": "walnuts/test_public/bad/006_shift_2.png",
+      "bytes": 5343227,
+      "sha256": "a67dbb2c4afcdac998ef1771358590368ec4344fb737e81e3556bc237788589e",
+      "native_size_wh": [
+        2448,
+        2048
+      ],
+      "asset": "query_rgb.png",
+      "archive_rgb_matches_decoded_png_bit_for_bit": true
+    },
+    "fixed_support_count": 16,
+    "metadata_support_order_matches_manifest": true,
+    "display_support_note": "Two representative supports from the 16 fixed normal images used for fitting. The assets are slots 1 and 2 in fit order.",
+    "supports_in_fit_order": [
+      {
+        "fit_slot_1_based": 1,
+        "path": "walnuts/train/good/129_regular.png",
+        "bytes": 5875361,
+        "sha256": "92f1884d40e904357337d6f74aa5c0d2e78fa647c8c5b585b75c2d7a5ffd105d",
+        "native_size_wh": [
+          2448,
+          2048
+        ],
+        "asset": "support_1.png"
+      },
+      {
+        "fit_slot_1_based": 2,
+        "path": "walnuts/train/good/266_regular.png",
+        "bytes": 5677720,
+        "sha256": "a5debf15d3d974febaada71a57c661a7f6020cc582f3573efeb409346ff27f97",
+        "native_size_wh": [
+          2448,
+          2048
+        ],
+        "asset": "support_2.png"
+      },
+      {
+        "fit_slot_1_based": 3,
+        "path": "walnuts/train/good/214_regular.png",
+        "bytes": 5724339,
+        "sha256": "c159e86f24c0fc24fafd2ed733c60463f72cce976040c39159c1ac6831deeb18",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 4,
+        "path": "walnuts/train/good/017_regular.png",
+        "bytes": 4768492,
+        "sha256": "defb64721f3e1f96b85832be3c0d245016bd72e66c9a4a0dcb62334e2d77f061",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 5,
+        "path": "walnuts/train/good/315_regular.png",
+        "bytes": 5743614,
+        "sha256": "be98d3dd46c0246d4fbaa91a5cf070b30725dddde07dc0a3607b24dd26c61afb",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 6,
+        "path": "walnuts/train/good/260_regular.png",
+        "bytes": 5696444,
+        "sha256": "71782c13d0653f3ca2b7950d924f24ac40b93bc2c21181f840b4f0e016aa2f50",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 7,
+        "path": "walnuts/train/good/346_regular.png",
+        "bytes": 4999631,
+        "sha256": "5f0701343b43b1e230213a5ba2df923b686a6310172119fe10244b6f7a7ad230",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 8,
+        "path": "walnuts/train/good/390_regular.png",
+        "bytes": 6092376,
+        "sha256": "5445ae1937fa4ad2d67ad5cdaa20a4582004fbb3157722b2da0a9d270471330c",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 9,
+        "path": "walnuts/train/good/354_regular.png",
+        "bytes": 6277292,
+        "sha256": "62df6a19710d6417bd90e46bfdaaf37c141659bcdda34248f2cf38b7a7ff706e",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 10,
+        "path": "walnuts/train/good/031_regular.png",
+        "bytes": 5703457,
+        "sha256": "206bad287288d414af54f0819b1e54124192357f331e353ece10bb0e97540d8e",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 11,
+        "path": "walnuts/train/good/418_regular.png",
+        "bytes": 6288762,
+        "sha256": "8df764076a461319e1ad9126f636821e8e2ba98e12370ff6c142f3eadae00217",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 12,
+        "path": "walnuts/train/good/113_regular.png",
+        "bytes": 5978360,
+        "sha256": "af21ce8adb9e133c887fa9356ca4db373c30453df33aac5c425efce4405f54cf",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 13,
+        "path": "walnuts/train/good/216_regular.png",
+        "bytes": 6256840,
+        "sha256": "d6e2a971b25a5ed09ba26f5d4b5ec5813126628c2c5aa2a29baf8dfa0c2b7496",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 14,
+        "path": "walnuts/train/good/007_regular.png",
+        "bytes": 5900748,
+        "sha256": "9a2b429ba8e03029e943b6dbfcd446b9dd444ada725a4c45b6a82a45b5d25620",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 15,
+        "path": "walnuts/train/good/074_regular.png",
+        "bytes": 6000954,
+        "sha256": "aafbd2297e284416fade7391eaa9a91128a08a2e9d15b42766ca488e0d0aa805",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      },
+      {
+        "fit_slot_1_based": 16,
+        "path": "walnuts/train/good/277_regular.png",
+        "bytes": 5405329,
+        "sha256": "eb6e3c252374231ff2d4e7579ae6e4e8d4760f153184494e59662f9084baa2b2",
+        "native_size_wh": [
+          2448,
+          2048
+        ]
+      }
+    ]
+  },
+  "asset_recipe": {
+    "target_size_wh": [
+      360,
+      301
+    ],
+    "height_formula": "round(360 * native_height / native_width)",
+    "extent": "Full uncropped image, with no flip, rotation, or padding. The query PNG and A have the same pixel center geometry.",
+    "query_rgb_input": "output.npz rgb, RGB uint8",
+    "support_rgb_input": "Raw PNG decoded and converted to RGB in Pillow.",
+    "rgb_resample": "Pillow LANCZOS",
+    "A_resample": "Pillow BILINEAR in mode F, with its downsampling filter. Keep float32 without applying a colormap or normalization.",
+    "pillow_resize_reducing_gap": null,
+    "png_options": {
+      "compress_level": 9
+    },
+    "npz_writer": "numpy.savez_compressed",
+    "native_pixel_xy": [
+      534,
+      1522
+    ],
+    "display_pixel_xy": [
+      78.1029411764706,
+      223.265869140625
+    ],
+    "display_pixel_formula": "For each axis, (native_index + 0.5) * display_size / native_size - 0.5.",
+    "software": {
+      "python": "3.10.12",
+      "numpy": "2.2.6",
+      "pillow": "9.0.1",
+      "opencv": "4.11.0",
+      "zlib": "1.2.11"
+    },
+    "score_maps_npz": {
+      "A": {
+        "dtype": "float32",
+        "shape": [
+          301,
+          360
+        ],
+        "meaning": "Final component filled capture map at the query PNG size, in original score units."
+      },
+      "S448": {
+        "dtype": "float32",
+        "shape": [],
+        "meaning": "Exact S448[1522, 534] on the native grid, before rank weighting or component fill."
+      },
+      "S672": {
+        "dtype": "float32",
+        "shape": [],
+        "meaning": "Exact S672[1522, 534] on the native grid, before rank weighting or component fill."
+      },
+      "S896": {
+        "dtype": "float32",
+        "shape": [],
+        "meaning": "Exact S896[1522, 534] on the native grid, before rank weighting or component fill."
+      },
+      "S1120": {
+        "dtype": "float32",
+        "shape": [],
+        "meaning": "Exact S1120[1522, 534] on the native grid, before rank weighting or component fill."
+      },
+      "A_native_at_pixel": {
+        "dtype": "float32",
+        "shape": [],
+        "meaning": "Exact native A[1522, 534] after component fill."
+      },
+      "pixel_xy_native": {
+        "dtype": "int32",
+        "shape": [
+          2
+        ],
+        "meaning": "Zero based (x, y) from the top left. Index arrays as [y, x]."
+      },
+      "native_shape_hw": {
+        "dtype": "int32",
+        "shape": [
+          2
+        ],
+        "meaning": "Native image and score map shape as (height, width)."
+      },
+      "image_score": {
+        "dtype": "float32",
+        "shape": [],
+        "meaning": "Score from run.log, verified by recomputing the top 1% mean on native A."
+      }
+    }
+  },
+  "validation": {
+    "implementation_references": [
+      {
+        "path": "src/fmad/methods/bayesian_pose_free_energy.py",
+        "bytes": 44426,
+        "sha256": "50bb32105fc7cc6cf1affd9b9d09823ebfd2b2b069d113dd15bcb552dde3b134"
+      },
+      {
+        "path": "src/fmad/methods/multiscale_aggregation_reference_matching.py",
+        "bytes": 14146,
+        "sha256": "b616b74a4e770f0fc1a9c2ac33327e894eed009901b8d526e5068eea79e3eb80"
+      },
+      {
+        "path": "src/fmad/methods/reference_matching.py",
+        "bytes": 82538,
+        "sha256": "8a08bfc5abb375f605a7cc2ac3cded1f6e23999ba33a365da69a0fdc8831ae59"
+      },
+      {
+        "path": "src/fmad/postprocess.py",
+        "bytes": 2144,
+        "sha256": "96ecf00b121451d5c69c7fd362718f889c2d015c3ae0164ab0c95d24f19b0e07"
+      }
+    ],
+    "layer_fusion": {
+      "layers": [
+        5,
+        11,
+        23
+      ],
+      "weights": [
+        0.125,
+        0.5,
+        0.5
+      ],
+      "max_native_grid_abs_error_by_scale": {
+        "S448": 7.152557373046875e-07,
+        "S672": 4.76837158203125e-07,
+        "S896": 4.76837158203125e-07,
+        "S1120": 4.76837158203125e-07
+      }
+    },
+    "ranking": {
+      "pixel_xy_native": [
+        534,
+        1522
+      ],
+      "sort": "Ascending by score at the same native pixel, with weights by rank.",
+      "native_scale_values": {
+        "S448": {
+          "value": 1.8964872360229492,
+          "bits_hex": "0x3ff2c018"
+        },
+        "S672": {
+          "value": 2.0268256664276123,
+          "bits_hex": "0x4001b783"
+        },
+        "S896": {
+          "value": 1.160828709602356,
+          "bits_hex": "0x3f949609"
+        },
+        "S1120": {
+          "value": 1.082263469696045,
+          "bits_hex": "0x3f8a879c"
+        }
+      },
+      "ascending_terms": [
+        {
+          "rank": 1,
+          "resolution": 1120,
+          "value": 1.082263469696045,
+          "weight_fraction": "1/16",
+          "weighted_value": 0.06764146685600281
+        },
+        {
+          "rank": 2,
+          "resolution": 896,
+          "value": 1.160828709602356,
+          "weight_fraction": "7/48",
+          "weighted_value": 0.16928752015034357
+        },
+        {
+          "rank": 3,
+          "resolution": 448,
+          "value": 1.8964872360229492,
+          "weight_fraction": "13/48",
+          "weighted_value": 0.5136319597562155
+        },
+        {
+          "rank": 4,
+          "resolution": 672,
+          "value": 2.0268256664276123,
+          "weight_fraction": "25/48",
+          "weighted_value": 1.0556383679310481
+        }
+      ],
+      "ideal_weighted_sum_fraction": "727271905/402653184",
+      "ideal_weighted_sum_decimal": 1.80619931469361,
+      "float32_replay": {
+        "normalizer": 3.999999761581421,
+        "normalizer_spacings_sum_order_1_based": [
+          1,
+          3,
+          4,
+          2
+        ],
+        "weights_ascending": [
+          0.0625000074505806,
+          0.1458333432674408,
+          0.2708333730697632,
+          0.5208333730697632
+        ],
+        "sum_order": "((term1 + term2) + term3) + term4 in float32, from lowest to highest rank.",
+        "value_before_fill_at_native_pixel": {
+          "value": 1.806199550628662,
+          "bits_hex": "0x3fe7318c"
+        }
+      }
+    },
+    "component_fill": {
+      "method": "99th percentile threshold inclusive, 8-connectivity, fill each component with its maximum, no dilation.",
+      "native_rank_threshold": 1.7939053773880005,
+      "foreground_components": 1,
+      "marked_component_pixels": 50136,
+      "marked_component_first_max_xy": [
+        595,
+        1743
+      ],
+      "native_filled_A_at_pixel": {
+        "value": 2.345141887664795,
+        "bits_hex": "0x401616ce"
+      },
+      "reconstructed_A_matches_full_native_capture_bit_for_bit": true
+    },
+    "image_score": {
+      "method": "Float32 mean of the top floor(0.01 * number of pixels) from the native, filled A.",
+      "top_pixel_count": 50135,
+      "recorded": 2.345142126083374,
+      "recomputed": {
+        "value": 2.345142126083374,
+        "bits_hex": "0x401616cf"
+      },
+      "all_top_pixels_equal_the_marked_filled_value": true
+    }
+  },
+  "previous_tase_v3": {
+    "source": {
+      "path": "/tmp/tase-fig-live/draw.py",
+      "bytes": 27971,
+      "sha256": "2597eb190f83c962328198cf733ae539c72939b5540c80be58747810f88964d1"
+    },
+    "metadata": {
+      "path": "/tmp/tase-fig-live/fig_scopead_overview_v3.meta.json",
+      "bytes": 921,
+      "sha256": "4982ff525149467d3a1f0080af0e4602617615f73c234188049eb1a14fe405fd"
+    },
+    "capture_side_pdf": {
+      "path": "/tmp/tase-fig-live/fig_scopead_overview_v3.pdf",
+      "bytes": 117284,
+      "sha256": "f4fbdd07f18987a04aa88e37a64afaf269321287eab04b6018c630aebfad3f1b"
+    },
+    "manuscript_pdf": {
+      "path": "PaperWorks/TASE-2027/figures/fig_scopead_overview_v3.pdf",
+      "bytes": 117284,
+      "sha256": "f4fbdd07f18987a04aa88e37a64afaf269321287eab04b6018c630aebfad3f1b"
+    },
+    "pdfs_match_bit_for_bit": true,
+    "grid_hw": [
+      512,
+      612
+    ],
+    "pixel_xy": [
+      133,
+      380
+    ],
+    "matched_native_pixel_xy": [
+      534,
+      1522
+    ],
+    "prior_to_native": "The v3 drawing code uses [2::4, 2::4] on rgb, S, and A. Native index = 2 + 4 * v3 index on both axes.",
+    "native_scale_scores_match_v3_metadata_exactly": true,
+    "ideal_weighted_sum_matches_v3_metadata_exactly": true,
+    "rank_weighted_sum_in_v3_metadata": 1.80619931469361,
+    "native_filled_A_from_v3_plot_source_at_marker": 2.345141887664795,
+    "support_thumbnails_in_v3": [
+      "walnuts/train/good/129_regular.png",
+      "walnuts/train/good/266_regular.png",
+      "walnuts/train/good/214_regular.png"
+    ],
+    "difference": "This bundle uses full extent resampling at width 360 and includes two of the three v3 support thumbnails. Both use the same BP-SFE capture.",
+    "stale_displayed_maps_label_in_v3": "cached example maps (nearest-distance scores), illustration only",
+    "label_check": "The source reads output.npz directly. The metadata label about cached nearest-distance illustrations does not describe the previous TASE v3 PDF."
+  },
+  "payload_fingerprints": [
+    {
+      "path": "query_rgb.png",
+      "bytes": 165997,
+      "sha256": "35ff88a4b3a46610a084fec5944b4cfd5293b4e69e570391ccc5423223a2d691"
+    },
+    {
+      "path": "support_1.png",
+      "bytes": 192506,
+      "sha256": "05fd00e6b9fba9e6fbaabe38ec63ab568966b9d98d4cca199c326c27381aafab"
+    },
+    {
+      "path": "support_2.png",
+      "bytes": 180457,
+      "sha256": "ed9fdc2a5b69767f58d76649cc0343dd1582529b9c848ca40824b3c9588ff77e"
+    },
+    {
+      "path": "score_maps.npz",
+      "bytes": 376321,
+      "sha256": "21cc1c202c185abf76b63dcd07faf79943e4fd849f3fbbb66cb62e70311ec1e4"
+    }
+  ]
+}

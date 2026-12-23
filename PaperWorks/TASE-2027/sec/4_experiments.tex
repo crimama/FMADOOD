@@ -1,0 +1,297 @@
+\section{Experiments}
+\label{sec:experiments}
+
+We first evaluate how accurately \method{} locates defective regions at low false-positive rates when the acquisition condition changes. We then revisit the locations in \cref{fig:intro-ambiguity} where normal and defective regions received similar scores and analyze how observation expansion, matching, scale alignment, and integration affect the localization performance.
+
+\subsection{Experimental Setup}
+\label{sec:experiments:setup}
+
+\textbf{Datasets and supports.} We use \texttt{test\_public} of MVTec AD~2~\cite{mvtecad2} as the main benchmark.
+This dataset has diverse textures and arrangements of normal products and contains fine defects, which makes it suitable for evaluating the separability of normal variations and defects with a limited support.
+It also provides images of the same scenes captured under different illumination and exposure conditions, so the defect localization performance can be compared across acquisition shifts.
+
+On MVTec AD~\cite{mvtecad} and VisA~\cite{visa}, we compare the performance with existing methods. We apply the same configuration unchanged to MPDD~\cite{mpdd} and BTAD~\cite{btad}, which were not used for development, to evaluate the performance on new products.
+
+For each class, $N\in\{1,2,4,8,16\}$ normal training images are selected as the support, and all methods receive the same supports and test images.
+
+\textbf{Metrics.} Raising the threshold to reduce false positives on normal patches can also miss defects that receive similar scores. We therefore evaluate how accurately defective regions are located when the pixel false-positive rate (FPR) is at most 5\%. The per-region overlap (PRO) is the fraction of detected pixels in each defective region, averaged with equal weight for each region. Our main metric is \AUPRO{}, the normalized area under the PRO curve over this FPR range. The pixel-level \pAUROC{} is computed over the same FPR range, and the image-level \IAUROC{} over the entire range. Each metric is computed for each class and then averaged arithmetically.
+
+\textbf{Implementation and configuration.} Features are extracted in FP16 from a frozen DINOv2 ViT-L/14~\cite{dinov2}. The upper limit $M$ on the number of prototypes per support image and resolution is 2{,}048 for the canonical view and 256 for each rotated view (512 for $N=1$).
+
+The default hyperparameters are fixed at $q=0.95$, $\lambda=0.125$, $\beta=0.28$, $\rho_0=0.01$, $V=8$, $\eta=1.35$, $\eta_q=0.4$, $\lambda_q=0.25$, $\lambda_s=1.2$, and scale floor $\epsilon=10^{-4}$.
+The same configuration was then applied to all datasets and support sizes, and the memory banks and reference scales of each class were obtained from the given normal support alone.
+
+\textbf{Compared methods.} PatchCore~\cite{patchcore}, AnomalyDINO~\cite{anomalydino}, and SuperAD~\cite{superad} use the same DINOv2 ViT-L/14 as \method{}. FastRecon~\cite{fastrecon}, RAD~\cite{rad}, and SubspaceAD~\cite{subspacead} use ResNet-50, DINOv3 ViT-B/16, and DINOv2-with-registers ViT-g/14, respectively. These six methods are evaluated at resolution 1120 in FP32 by default, and RegAD~\cite{regad} uses its official ResNet-18-based spatial transformer network at resolution 224.
+
+\begin{table*}[!t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Performance on MVTec AD~2 \texttt{test\_public} (\%, Mean $\pm$ Sample Standard Deviation Over Three Support Splits). Bold and Underlined Values Are the Best and Second Best. $\dagger$: Input Resolution 224.}
+\label{tab:mvtec_ad2_fewshot}
+\input{tables/ad2_main}
+\end{table*}
+
+\subsection{Comparison With Existing Methods}
+\label{sec:experiments:main}
+
+On MVTec AD~2, we compare how the defect localization performance of \method{} and existing methods changes with the number of normal supports.
+We then check whether the performance difference holds when the input resolutions are matched and analyze how changes in acquisition conditions, such as illumination and exposure, affect the performance of each method.
+
+\textbf{Low-FPR localization on MVTec AD~2.} In \cref{tab:mvtec_ad2_fewshot}, \method{} achieved the highest mean performance in all three metrics at every support size.
+At 1 and 2 shots in particular, the performance varied relatively strongly with the choice of normal support.
+Nevertheless, \method{} achieved a higher class-mean \AUPRO{} than SuperAD (1120) in all 15 combinations of five support sizes and three splits.
+The mean difference between the two methods grew as the support became smaller, from 5.94\,pp at 16 shots to 10.84\,pp at 1 shot.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\caption{Performance on MVTec AD~2 by Input Resolution (Mean Over Three Splits, \%). For the Compared Methods, 4-res Is the Average of the Anomaly Maps Obtained at Resolutions 448, 672, 896, and 1120. $\ast$: ViT-g/14.}
+\label{tab:baseline_multires_main}
+\input{tables/baseline_multires}
+\end{table}
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\caption{\AUPRO{} on MVTec AD~2 by Acquisition Condition (Mean Over Three Splits, \%). Unshifted Denotes the Same Condition as in Training, and Shifted Denotes Changed Illumination or Exposure. The Shifted Performance Averages the Results Under Overexposure, Underexposure, and Other Shifts First Within Each Class and Then Over All Classes.}
+\label{tab:condition}
+\input{tables/condition}
+\end{table}
+
+\textbf{Effect of using multiple resolutions.} In the comparison above, only \method{} used multiple input resolutions, so we checked whether the performance difference holds when the number of input resolutions is matched.
+To this end, we applied the same four resolutions as \method{} to SuperAD and SubspaceAD and averaged their anomaly maps over the resolutions (\cref{tab:baseline_multires_main}).
+As a result, the \AUPRO{} of SubspaceAD decreased, whereas the performance of SuperAD improved and its gap to \method{} narrowed.
+Even under the same resolutions, however, the \AUPRO{} of \method{} was 5.88\,pp and 3.51\,pp higher than that of SuperAD at 2 and 16 shots, respectively.
+
+\textbf{Effect of acquisition shifts.} To check whether the gain of \method{} depends on the acquisition condition, we compared images captured under the same conditions as the training images (Unshifted) with images captured under changed illumination or exposure (Shifted; \cref{tab:condition}).
+\method{} achieved the highest \AUPRO{} under both conditions at 2 and 16 shots.
+At 2 shots, the performance of both \method{} and SuperAD (1120) decreased when the acquisition condition changed, but the gap between the two methods hardly changed, from 8.52\,pp to 8.47\,pp.
+The advantage of \method{} was therefore not limited to changed acquisition conditions.
+
+\subsection{Mitigating High-Score Ambiguity With Multiple Observations}
+\label{sec:experiments:hsa_direct}
+
+The previous subsection compared the defect localization performance over whole images.
+This subsection examines whether \method{} mitigates the high-score ambiguity (HSA) raised in the introduction.
+In \cref{fig:intro-ambiguity}(a), the normal and defective regions received similar high scores. When the input resolution of the same image was lowered, however, the score of the normal region decreased and that of the defective region increased (\cref{fig:intro-ambiguity}(b)).
+Based on this, we compared the anomaly scores and decisions at the same locations before and after combining multiple observations.
+
+\textbf{Separability in the high-score band.} On MVTec AD~2 at 2 shots, we selected the normal and defective pixels to which the reference observation (L23/1120) gave similar high scores (\cref{fig:intro-ambiguity}(c)).
+The band AUROC is the probability that, for a normal pixel and a defective pixel of the same class drawn from this band, the defective pixel has the higher score (ties count as one half).
+On the single split in \cref{tab:hsa_direct}, simply averaging the 12 observations' nearest distances raised the band AUROC from 58.13\% for the reference observation to 83.28\%.
+This gain in separability appeared in all classes (\cref{fig:mechanism}(a)), and the band AUROC of the final \method{} was 84.46\%.
+In other words, widening the range of observations contributed most to separating the normal and defective pixels that received similar high scores in a single observation.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{1.5pt}
+\caption{Separability and Localization Performance of Each Configuration on MVTec AD~2 (2-Shot, Single Split). The 99th Percentile (Q99) of the Normal Test Pixel Scores of Each Class Is Computed in the Reference Observation (L23/1120), and 0.9--1.1 Times Q99 Defines the High-Score Band. The First Two Rows Use the Nearest Distance, and the Subsequent Changes Are Cumulative. Top: Performance of Each Configuration (\%). Bottom: Difference Between Two Configurations (pp).}
+\label{tab:hsa_direct}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+& Band & \multicolumn{2}{c}{Whole image} \\
+\cmidrule(lr){2-2}\cmidrule(l){3-4}
+Configuration & AUROC & \AUPRO{} & PRO@1\% \\
+\midrule
+Single observation (L23/1120) & 58.13 & 37.77 & 29.19 \\
+12-observation mean & 83.28 & 52.98 & 44.14 \\
+\quad + Q95 scale alignment & 83.43 & 53.36 & 44.10 \\
+\quad + Asymmetric layer fusion, Rényi aggregation & 83.68 & 55.28 & 46.07 \\
+\quad + Mass-weighted SFE & 83.44 & 59.34 & 50.42 \\
+\quad + Pose-aware matching & \textbf{84.93} & 60.55 & 53.79 \\
+\quad + Region correction (\method{}) & 84.46 & \textbf{60.87} & \textbf{54.76} \\
+\midrule
+Single observation $\rightarrow$ 12-observation mean & $+25.15$ & $+15.21$ & $+14.95$ \\
+12-observation mean $\rightarrow$ \method{} & $+1.18$ & $+7.89$ & $+10.62$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/fig_mechanism_analysis.pdf}
+\caption{Effect of observation expansion and matching on each class of MVTec AD~2 (\cref{tab:hsa_direct}, 2-shot). (a) High-score-band AUROC of the single observation and the 12-observation mean. Change in PRO@1\% (b) when the nearest distance is replaced with the mass-weighted SFE and (c) when pose-aware matching is added to it. Both comparisons are made before region correction.}
+\label{fig:mechanism}
+\end{figure*}
+
+The same trend appeared when the pixels were reselected with L23/448, which lowers only the resolution, or L5/1120, which changes only the layer, as the reference observation.
+In every combination of the three reference observations and three support splits, the simple mean of the 12 observations separated the pixels better than the single observation.
+The AUROC averaged over three splits was highest for \method{} in every high-score band (top of \cref{tab:hsa_reference}).
+Thus, even when the scores of normal and defective pixels overlapped in one observation, other layers and resolutions retained cues that separated them. \method{} combined these cues and mitigated the HSA that appeared in the single observation.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\caption{High-Score-Band Analysis by Reference Observation on MVTec AD~2 (2-Shot, Mean Over Three Splits, \%). The High-Score Band Is Redefined With the Q99 of Each Reference Observation. The Bottom Four Rows Give the Fraction of the Pixels With the Decision on the Left of the Arrow in the Reference Observation That Change to the Decision on the Right in \method{}.}
+\label{tab:hsa_reference}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Reference observation & L23/1120 & L23/448 & L5/1120 \\
+\midrule
+\multicolumn{4}{@{}l}{High-score-band AUROC} \\
+\quad Reference single observation & 56.92 & 57.65 & 55.83 \\
+\quad 12-observation mean & 83.18 & 80.92 & 86.20 \\
+\quad \method{} & \textbf{83.56} & \textbf{82.39} & \textbf{86.40} \\
+\midrule
+\multicolumn{4}{@{}l}{Decision change from the reference observation to \method{}} \\
+\quad Resolved false positive (FP $\to$ TN) & 80.69 & 82.24 & 83.80 \\
+\quad Resolved miss (FN $\to$ TP) & 61.62 & 54.83 & 72.59 \\
+\quad New false positive (TN $\to$ FP) & 11.28 & 10.73 & 11.17 \\
+\quad New miss (TP $\to$ FN) & 27.92 & 35.03 & 22.08 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Changes in false positives and misses.} When normal and defective pixels have similar scores, raising the threshold to reduce false positives can also miss defects.
+We therefore set, for each class and method, the threshold at which the FPR over all test pixels is at most 1\% and analyzed post hoc the decision changes of all pixels in the high-score band (bottom of \cref{tab:hsa_reference}).
+In all three bands, \method{} judged more than 80\% of the pixels falsely detected by the single observation as normal and, at the same time, detected more than half of the defective pixels that the single observation missed.
+
+\textbf{HSA mitigation and defect localization.} Even if the separability of normal and defective pixels improves in the high-score band, how accurately whole defective regions are detected needs to be examined separately.
+In fact, the fraction of all defective pixels that fall in the high-score band was 10.76--13.40\% (class mean over three splits), depending on the reference observation.
+We therefore fixed the whole-image pixel FPR at 1\% and compared the detected area fraction of each defective region (\cref{tab:hsa_direct}).
+The difference in band AUROC between the simple mean of the 12 observations and the final \method{} was 1.18\,pp, but the difference in PRO@1\% was 10.62\,pp.
+This shows that the matching and score integration after observation expansion contributed to detecting larger parts of the actual defective regions.
+For example, applying the mass-weighted SFE slightly lowered the separability in the high-score band but raised PRO@1\% by 4.35\,pp.
+The effect of matching with occurrence frequency and pose, however, differed between classes (\cref{fig:mechanism}(b), (c)).
+
+\subsection{Analysis of Each Component}
+\label{sec:experiments:ablation}
+
+The previous subsection examined how the separability of normal and defective pixels and the localization performance change as the observations are expanded and matching and score integration are applied in turn.
+In such a comparison, the effect of each step can depend on the order in which the components are added.
+We therefore analyzed the contribution of each component by removing or replacing the components of the final \method{} one at a time at 1 and 4 shots on the three benchmarks (MVTec AD~2, MVTec AD, and VisA; \cref{tab:module_ablation}).
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{1pt}
+\caption{Change in \AUPRO{} for Each Component (Single Split). The First Row Is the Class Mean of \method{} Measured on That Split (\%), and the Other Rows Are Changes From It (pp). The Last Column Is the Mean Over the Six Settings.}
+\label{tab:module_ablation}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}l r r r r r r r}
+\toprule
+& \multicolumn{2}{c}{MVTec AD~2} & \multicolumn{2}{c}{MVTec AD} & \multicolumn{2}{c}{VisA} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Configuration & 1 & 4 & 1 & 4 & 1 & 4 & Mean \\
+\midrule
+\method{} (\%) & 60.23 & 61.40 & 82.01 & 85.04 & 81.61 & 85.19 & \missing \\
+\midrule
+Single resolution (672) & $-4.06$ & $-4.63$ & $-1.70$ & $-1.23$ & $-4.65$ & $-3.53$ & $-3.30$ \\
+$d_m$ instead of $F_m$ & $-3.57$ & $-2.28$ & $-0.73$ & $-0.18$ & $-0.98$ & $-0.25$ & $-1.33$ \\
+Uniform mass in each view & $-2.45$ & $-1.56$ & $-0.17$ & $-0.04$ & $-0.47$ & $0.00$ & $-0.78$ \\
+No rotated views & $-3.45$ & $-1.50$ & $-1.53$ & $-0.90$ & $-0.52$ & $-0.23$ & $-1.35$ \\
+No penalty or view selection & $-0.07$ & $-1.98$ & $+0.06$ & $+0.29$ & $-0.26$ & $0.00$ & $-0.33$ \\
+No shallow layer ($\lambda=0$) & $-1.62$ & $-1.08$ & $-0.56$ & $-0.32$ & $-0.45$ & $+0.03$ & $-0.67$ \\
+Arithmetic mean of resolutions & $-0.75$ & $-0.55$ & $+0.32$ & $+0.35$ & $-0.15$ & $-0.23$ & $-0.17$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Observation expansion and independent matching.} As in \cref{fig:intro-ambiguity}(b), a normal patch that receives a high score similar to that of a defect at one resolution can receive a low score at another resolution.
+Restricting the resolution to 672 alone lowered \AUPRO{} in all six settings, and the mean drop of 3.30\,pp was also the largest. With the pose estimation resolution fixed at 448, using all four resolutions still gave a higher class-mean \AUPRO{} than using 1120 alone at both 1 and 4 shots. Adding resolutions, however, also changes the number of tokens and the score aggregation.
+Even at the same resolution, the patch with the most similar texture and the patch with the most similar surrounding context can differ. If the three layers then share their neighbors, some layers can miss more similar normal patches.
+In \cref{fig:matching_sfe}(a), keeping the 12 observations and letting each layer select its neighbors independently raised \AUPRO{} in all three splits (by 1.91\,pp on average).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_matching_sfe_plots.pdf}
+\caption{Component-level analysis on MVTec AD~2 (2-shot, mean over three splits). (a)~\AUPRO{} and PRO@1\% across observation configurations and neighbor selection (joint vs.~independent, using the same canonical views and prototypes). (b)~PRO@1\% and recall change of mass-weighted SFE over 1-NN by defect area ratio $a$ (without pose-aware matching).}
+\label{fig:matching_sfe}
+\end{figure*}
+
+\textbf{Occurrence frequency and defect size.} If a defect resembles a rare normal pattern in the support, the nearest distance alone can miss it. The mass-weighted SFE raises the anomaly score when the mass of similar normal patterns is small, even if the distance is short.
+Giving the prototypes of each view the same mass regardless of the occurrence frequency lowered the mean \AUPRO{} by 0.78\,pp but raised \pAUROC{} in all six settings. Because \AUPRO{} weights all defective regions equally whereas \pAUROC{} is dominated by pixels from larger defects, frequency-based weighting favors small-defect detection.
+In \cref{tab:hsa_direct}, replacing the nearest distance (1-NN) with the mass-weighted SFE slightly lowered the band AUROC but raised PRO@1\% from 46.07\% to 50.42\%.
+A comparison by defect size over three splits showed the largest gain for small defects (\cref{fig:matching_sfe}(b)). For defects smaller than 0.01\% of the image area, PRO and pixel recall rose by 7.67 and 6.61\,pp, respectively, whereas for defects of 0.1\% or more, the pixel recall decreased.
+
+\textbf{Pose-aware matching.} Even for the same pattern, if the orientation of the product differs, a normal patch can find no similar neighbor in the support and receive a score as high as that of a defect.
+Adding rotated views and matching according to the pose of the query raised the band AUROC from 83.44\% to 84.93\% (\cref{tab:hsa_direct}). That is, among the pixels that received similar high scores in the single observation, defective pixels more often scored higher than normal pixels.
+In \cref{tab:module_ablation}, removing the rotated views lowered \AUPRO{} in all six settings. Keeping the rotated views but removing only the view selection and the distance penalty, however, lowered \AUPRO{} on MVTec AD~2 but raised it slightly on MVTec AD.
+
+\begin{table*}[!t]
+\begin{minipage}[t]{\columnwidth}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{\AUPRO{} by Scale Alignment and Resolution Aggregation (\%, Mean Over Three Support Splits). Each Class of the Three Benchmarks (MVTec AD~2, MVTec AD, and VisA) Has Equal Weight.}
+\label{tab:calibration_fusion}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Scale alignment & Resolution aggregation & 1-shot & 4-shot \\
+\midrule
+None & Arithmetic mean & 76.11 & 78.99 \\
+None & Rényi rank aggregation & 76.06 & 78.80 \\
+\midrule
+Q95 & Arithmetic mean & 76.27 & 79.30 \\
+Q95 & Rényi rank aggregation & \textbf{76.38} & \textbf{79.37} \\
+\bottomrule
+\end{tabular*}
+\end{minipage}\hfill
+\begin{minipage}[t]{\columnwidth}
+\centering\scriptsize\setlength{\tabcolsep}{1.5pt}
+\caption{\AUPRO{} on MVTec AD and VisA by Support Size (Single Split, \%).}
+\label{tab:mvtec_visa_fewshot}
+\input{tables/mvtec_visa}
+\end{minipage}
+\par\medskip
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Mean Performance on MPDD and BTAD (\%). The 15 Combinations of Five Support Sizes (1, 2, 4, 8, and 16 Shots) and Three Splits Have Equal Weight.}
+\label{tab:unseen_mpdd_btad}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l*{8}{c}@{}}
+\toprule
+& \multicolumn{4}{c}{\AUPRO{}} & \multicolumn{2}{c}{\pAUROC{}} & \multicolumn{2}{c}{\IAUROC{}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+Dataset & PatchCore (1120) & SuperAD (1120) & SuperAD (4-res) & \method{} & SuperAD (4-res) & \method{} & SuperAD (4-res) & \method{} \\
+\midrule
+MPDD & 69.61 & 77.16 & \underline{79.33} & \textbf{81.11} & 87.85 & \textbf{88.84} & 83.42 & \textbf{87.15} \\
+BTAD & \underline{66.22} & 63.97 & 63.54 & \textbf{66.55} & \textbf{88.89} & 88.50 & 97.35 & \textbf{97.88} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\textbf{Scale alignment and score integration.} Excluding the score of the shallow layer, which reflects local texture differences at the same resolution, lowered \AUPRO{} in five of the six settings.
+On a single split of the three benchmarks, we compared the default configuration, which gives a small weight to the shallow layer, with a configuration that gives equal weights to the three layers. The default configuration had a higher class-mean \AUPRO{} at both 1 and 4 shots.
+If the resolution scores have different scales, a resolution that gives high scores even to normal patches can receive large weights in rank aggregation.
+In \cref{tab:calibration_fusion}, without scale calibration, the arithmetic mean gave a higher \AUPRO{} than Rényi rank aggregation.
+With the scales aligned by the Q95 of the normal scores, in contrast, rank aggregation performed slightly better at both 1 and 4 shots.
+Emphasizing the strongest observation at each location therefore requires first accounting for normal-score scale differences across observations.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_qualitative_ko.pdf}
+\caption{Success and failure cases on MVTec AD~2 (2-shot). The red-bordered inset inside each input image enlarges the ground-truth defect inside the white box (red contour: defect boundary). Each anomaly map is normalized by the Q99 pixel score of 16 separate normal images and displayed in $[0,2]$; values below report PRO / actual pixel FPR (\%) at the fixed threshold.}
+\label{fig:qualitative}
+\end{figure}
+
+\subsection{Evaluation on Other Industrial Datasets}
+\label{sec:experiments:generalization}
+
+We examine whether the localization performance observed on MVTec AD~2 also appears on other industrial datasets and evaluate the generalization to products not used for development.
+
+\textbf{MVTec AD and VisA.} Of the ten settings in \cref{tab:mvtec_visa_fewshot}, \method{} ranked first in four and second in six. On both datasets, SubspaceAD led at 1 and 2 shots, and \method{} achieved the highest \AUPRO{} at 8 shots. This comparison is limited to a single split.
+
+\textbf{MPDD and BTAD.} In \cref{tab:unseen_mpdd_btad}, the mean \AUPRO{} of \method{} was the highest on both datasets, but PatchCore led at 8 and 16 shots on BTAD.
+On BTAD, the \pAUROC{} of \method{} was lower than that of SuperAD (4-res) at every support size.
+
+\subsection{Evaluation for Industrial Deployment}
+\label{sec:experiments:deployment}
+
+We examine whether defects can be detected at a fixed threshold while keeping false alarms low under changing imaging conditions, and we compare per-product reference construction cost and per-image inference cost.
+
+\textbf{Detection at fixed thresholds.} When fixing per-class thresholds at the pixel-score Q99 and image-score Q95 estimated from 16 support-disjoint normal training images on MVTec AD~2, \method{} achieved higher PRO and defective-image detection rates than SuperAD at both 2 and 16 shots under Unshifted and Shifted conditions (e.g., at 16-shot Shifted with identical pixel FPR of 2.13\%, PRO was 63.47\% vs.~57.11\%).
+However, the image FPR of \method{} rose from 4.89\% to 31.06\% under imaging shifts, showing that a fixed threshold alone cannot preserve the target false-alarm rate.
+In the \texttt{fabric} and \texttt{walnuts} cases of \cref{fig:qualitative}, \method{} detected larger parts of the defective regions than SuperAD (4-res), whereas both methods missed the fine defect of \texttt{can}.
+
+\begin{table}[!t]
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\caption{Computational Cost on MVTec AD~2 (Tesla V100 32\,GB, 32 Inspection Images per Class). Times Are Class Means, and Memory Is the Peak GPU Memory Recorded During Reference Construction and Inference. SuperAD Extracts Features in FP32 and \method{} in FP16.}
+\label{tab:timing}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrrr@{}}
+\toprule
+Shot & Method & Reference (s) & Inference (s/image) & Memory (GiB) \\
+\midrule
+4 & SuperAD (1120) & 13.87 & 3.88 & 4.27 \\
+  & SuperAD (4-res) & 23.85 & 6.87 & 6.19 \\
+  & \method{} & 64.92 & 2.07 & 4.37 \\
+\midrule
+16 & SuperAD (1120) & 54.55 & 5.64 & 15.50 \\
+   & SuperAD (4-res) & 95.69 & 9.77 & 24.91 \\
+   & \method{} & 280.21 & 2.39 & 14.76 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Computational cost.} \method{} builds the memory banks and estimates the reference scale of each observation once for each product and reuses them for all inspection images of the same product.
+When the support was increased from 4 to 16 images, the reference construction time per class increased from 64.92\,s to 280.21\,s, and the inference time per image from 2.07\,s to 2.39\,s (\cref{tab:timing}).

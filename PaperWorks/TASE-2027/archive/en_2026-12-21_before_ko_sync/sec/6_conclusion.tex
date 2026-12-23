@@ -1,0 +1,9 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We addressed High-Score Ambiguity in few-shot anomaly localization: with a limited support, defects and unseen normal variations receive similar distances in one layer--resolution observation.
+At the selected locations pooled across the eight MVTec AD~2 classes, the ratio of mean defect score to mean normal score was 1.02 in the reference observation and 1.12--1.49 in the other 11.
+\method{} matches each observation independently using weighted support prototypes, then fuses the scores without training or query-time adaptation. Rotated views are candidates at one shot or when the support gate opens.
+On MVTec AD~2 \texttt{test\_public}, \method{} achieves the highest mean \AUPRO{} among the compared methods at every support size. The gain over SuperAD is positive on each of three support splits that share the development test images. On MVTec AD and VisA, it ranks first or second in all ten settings of the fixed development split.
+Across all six ablation settings, \AUPRO{} fell when we used only resolution 672, replaced the free energy with nearest distance, or removed rotated views. The effects of rank weighting, component filling, and saturation varied across datasets.
+Future work includes choosing the fusion rule from the normal support alone, reducing the cost by processing higher resolutions only where lower resolutions are inconclusive, and evaluating the method on the official private test sets of MVTec AD~2 and on other industrial domains with support splits and hyperparameters fixed in advance.

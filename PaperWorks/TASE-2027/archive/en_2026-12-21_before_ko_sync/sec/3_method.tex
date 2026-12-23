@@ -1,0 +1,183 @@
+\section{Method}
+\label{sec:method}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_scopead_overview_v3.pdf}
+\caption{Overview of \method{}.
+(a) The tokens of each support image are partitioned into cells, and each cell yields a prototype $u_{m,k}$ with mass $\pi_k$. The prototypes form the bank $B_m$ of each matching unit $m=(l,r)$ (layer, resolution); rotated support views enter the bank only if the class gate opens. Query patches are scored against each bank independently by the saturated free energy $F_m$.
+(b) Support cross-matching sets the reference scale $c_m$, which normalizes the query energy into $z_m$, and the temperature $\tau_m$ of the energy.
+(c) Layer scores are fused for each resolution.
+(d) At the marked pixel, the four layer-fused scores are sorted and weighted by rank. The output map includes the final component fill.
+The maps and pixel values are from the 16-shot model on MVTec AD~2 \texttt{walnuts}, query \texttt{006\_shift\_2}, with the fixed support split.}
+\label{fig:method}
+\end{figure*}
+
+\method{} matches the normal support independently per layer and resolution, aligns the score scales with support cross-matching quantiles, fuses the layers asymmetrically, and aggregates the resolutions by per-pixel rank (\cref{fig:method}).
+Within each observation, a saturated free energy scores the query against weighted support prototypes. At one shot, rotated views are always candidates; at larger support sizes, a support-based gate selects whether to include them.
+Banks, pose statistics, and reference scales are built before inference, without backbone training; no parameter is updated at query time.
+The supplementary material lists the notation (Table~\ref{S-tab:notation}) and the complete procedure (Algorithm~\ref{S-alg:scopead}).
+
+\subsection{Problem Setup}
+\label{sec:method:overview}
+
+The input is a set of $N$ normal support images $\mathcal{S} = \{x_1^s, \dots, x_N^s\}$, a test query $x^q$, and a frozen pretrained Vision Transformer (ViT).
+Let $\mathcal{L}$ be the set of backbone layers and $\mathcal{R}$ the set of input resolutions (shorter side).
+We use $\mathcal{L}=\{5, 11, 23\}$ (zero-based block indices) and $\mathcal{R}=\{448, 672, 896, 1120\}$, giving $|\mathcal{L}| \times |\mathcal{R}| = 12$ matching units; we call each layer--resolution pair $(l, r)$ an \textit{observation} and use it as the matching unit $m=(l,r)$.
+While representations across layers and resolutions are naturally correlated, each matching unit queries its own dedicated bank, deferring cross-cue interaction to calibrated score aggregation.
+\method{} outputs a pixel-level anomaly map $A(x^q) \in \mathbb{R}^{H \times W}$ and an image-level score $s(x^q) \in \mathbb{R}$.
+
+\subsection{Observation Expansion and Independent Matching}
+\label{sec:method:expansion}
+
+Concatenating multi-layer or multi-scale features biases nearest-neighbor selection toward representations with larger distance scales~\cite{patchcore}.
+To prevent any single layer or resolution from dominating the search, \method{} constructs a separate bank $B_m$ for each matching unit.
+For a query image $x^q$, the $\ell_2$-normalized token $f_m(x^q, p)$ at position $p$ queries only its designated bank $B_m$, whose entries are prototypes $u_{m,k}$ with offsets $o_k \ge 0$ (\cref{sec:method:pose}; $o_k = 0$ without rotated views):
+\begin{equation}
+\begin{aligned}
+  \delta_{m,k}(x^q, p) &= \left[ 1 - f_m(x^q, p)^\top u_{m,k} \right]_+ + o_k, \\
+  d_m(x^q, p) &= \min_{k} \delta_{m,k}(x^q, p).
+\end{aligned}
+  \label{eq:cosine-dist}
+\end{equation}
+By decoupling the search, each observation retrieves the nearest normal prototype at its own feature level and spatial scale.
+Consequently, a distance increase in one observation cannot distort neighbor selection in another, preserving local texture and global context as independent signals.
+
+While decoupling resolutions enables multi-scale inspection, the number of support tokens scales quadratically with input resolution.
+To control memory and computation without discarding how often each normal pattern occurs, \method{} compresses the tokens of each support image into weighted prototypes.
+For support image $i$ and resolution $r$, the tokens of the three layers at each position form a joint descriptor $[\tfrac{1}{2} f_{5,r}; f_{11,r}; f_{23,r}]$, which is $\ell_2$-normalized. The factor $1/2$ limits the influence of shallow-layer texture on the shared partition while retaining it as a clustering cue.
+Greedy $k$-center selection on these descriptors picks $M$ centers, and each of the $T_r^{(i)}$ tokens is assigned to its nearest center, which partitions the positions into cells $C_1,\dots,C_M$.
+For every layer, the prototype of a cell is the normalized mean of its tokens, and its mass is the share of tokens in the cell:
+\begin{equation}
+  u_{l,r,k}^{(i)} = \frac{\sum_{p \in C_k} f_{l,r}(x_i^s, p)}{\bigl\| \sum_{p \in C_k} f_{l,r}(x_i^s, p) \bigr\|_2}, \qquad \pi_k^{(i)} = \frac{|C_k|}{T_r^{(i)}}.
+  \label{eq:prototype}
+\end{equation}
+All layers share the same cells, so the prototypes of a cell keep the spatial correspondence across layers.
+The mass $\pi_k^{(i)}$ records how many support tokens a prototype represents; the bank therefore keeps the empirical density of normal appearance, which a uniform coreset discards.
+We use $M = 2048$; an image with $T_r^{(i)} \le M$ tokens keeps all tokens with mass $1/T_r^{(i)}$.
+With canonical views alone, prototype $k$ from image $i$ has weight $\pi_k^{(i)}/N$ and the bank weights sum to one. The weights with rotated views are given in \cref{sec:method:pose}.
+
+\subsection{Saturated Free-Energy Matching}
+\label{sec:method:energy}
+
+The nearest distance $d_m$ treats every support prototype alike.
+A rare pattern in the support, such as a small stain or a boundary artifact that occurs in only one support image, can lie close to a defect and hide it, and $d_m$ cannot tell whether the nearest normal pattern is frequent or isolated.
+\method{} therefore scores a query patch by the normal mass near its nearest prototype as well as by the nearest distance.
+For the default saturation level $0<\rho_0<1$, let $\rho_m$ denote the distance-weighted sum of active prototype weights at temperature $\tau_m$:
+\begin{equation}
+  \begin{aligned}
+  \log \rho_m(x^q, p) &= \log \sum_{k} \pi_k \exp\!\left( - \frac{\delta_{m,k} - d_m}{\tau_m} \right), \\
+  F_m(x^q, p) &= d_m + \tau_m \max\bigl\{ 0,\; \log \rho_0 - \log \rho_m \bigr\},
+  \end{aligned}
+  \label{eq:energy}
+\end{equation}
+where $\delta_{m,k}$, $d_m$, and $\rho_m$ are evaluated at $(x^q, p)$.
+If $\rho_m\geq\rho_0$, the score equals $d_m$.
+If the nearest prototype is isolated, $F_m$ exceeds $d_m$ by $\tau_m \log(\rho_0 / \rho_m)$, so a match to a rare support pattern no longer suppresses the score.
+For the unsaturated ablation ($\rho_0=1$), we instead compute $F_m=\max\{0,\,d_m-\tau_m\log\rho_m\}$. Active views can give $\rho_m>1$, in which case the unsaturated score can fall below $d_m$.
+We use $\beta=0.28$ and $\rho_0=0.01$ for all datasets. The temperature is fitted from canonical support tokens as described in \cref{sec:method:fusion}.
+The score needs no sorting or top-$k$ selection; it costs one log-sum-exp over the bank in addition to the nearest-neighbor search.
+
+\subsection{Pose-Aware Support Views}
+\label{sec:method:pose}
+
+A few support images also show the product in few orientations.
+When a query shows the product rotated, its normal patches find no support patch in the same orientation and receive large scores.
+Rotating the support covers these orientations, but for products that always appear aligned, rotated views add matches that can also explain defects.
+At $N\geq2$, a support-based gate determines whether to generate rotated views. Each query selects from the candidate views by their misfit.
+
+\subsubsection{Views}
+Each support image $i$ is rotated about its center, with reflected borders, to $V = 8$ angles $\phi_{i,v} = (v + \tfrac{i \bmod n}{n}) \cdot 360^\circ / V$ for $v \ge 1$ and $\phi_{i,0} = 0$, where $n = \min\{N, 4\}$; $x^s_{i,v}$ denotes the image rotated by $\phi_{i,v}$.
+The offset staggers the angles across support images.
+All pose statistics use the layer-23 tokens at the lowest resolution $r_0 = 448$, and $\Delta(a, b)$ denotes the mean, over the tokens of $a$, of the cosine distance to the nearest token of $b$.
+
+\subsubsection{Class Gate}
+For $N \ge 2$, the support misfit $\Delta^{s}_{i,v}$ is the mean of $\Delta(x_j^s, x^s_{i,v})$ over up to four other support images $j$.
+If a rotated view explains the other support images nearly as well as the canonical view, that is, if $\min_{i,\, v \ge 1} \Delta^{s}_{i,v} / \Delta^{s}_{i,0} \le \eta$ with $\eta = 1.35$, the orientation varies within the support and the rotated views are added.
+Otherwise \method{} uses only the canonical views.
+For $N = 1$, the support misfit cannot be observed, and the rotated views are always added.
+
+\subsubsection{Query-Dependent Penalty}
+For a query, the query misfit $\Delta^{q}_{i,v} = \Delta(x^q, x^s_{i,v})$ is computed once from the tokens that matching already extracts at $r_0$.
+A rotated view $v$ is kept if $(\Delta^{q}_{i,v} - \Delta^{q}_{i,0})_+ \le 0.4\, \Delta^{q}_{i,0}$, and every prototype of a kept view receives the offset
+\begin{equation}
+  o_{i,v} = \frac{\sigma_m}{\sigma_0} \Bigl[ \lambda_q \bigl( \Delta^{q}_{i,v} - \Delta^{q}_{i,0} \bigr)_+ + \lambda_s \bigl( \Delta^{s}_{i,v} - \Delta^{s}_{i,0} \bigr)_+ \Bigr]
+  \label{eq:pose-offset}
+\end{equation}
+in \eqref{eq:cosine-dist}, with $\lambda_q = 0.25$ and $\lambda_s = 1.2$. For $N > 1$, $\sigma_0$ is the median nearest distance across sources for the canonical pose tokens, floored at $10^{-3}$. For $N = 1$, the support-misfit term is zero and $\sigma_0$ is the corresponding leave-neighborhood-out median (\cref{eq:lno}), with the same floor. The ratio $\sigma_m / \sigma_0$ converts the offset to the distance scale of unit $m$.
+The offset increases all distances to that view and thus reduces its contribution to the weighted sum in \eqref{eq:energy}.
+The rotated views use $M = 256$ prototypes per view ($M = 512$ for $N = 1$).
+For $N\geq2$, each active view has total weight $1/n_s$, where $n_s$ is the number of eligible support images ($N$ for a test query and $N-1$ under leave-source-out calibration). If image $i$ contributes $v_i$ views including its canonical view, the bank weights sum to $\sum_i v_i/n_s$. At one shot, the $v_1$ active views share unit weight equally.
+Because the pose statistics reuse tokens that matching extracts anyway, the pose handling adds no forward pass at query time.
+
+\subsection{Support-Referenced Asymmetric Linear Fusion}
+\label{sec:method:fusion}
+
+Integrating the raw energies $F_m$ requires first reconciling the scale differences induced by layer depth and input resolution; without calibration, observations with larger baseline scores dominate the fused score and ranking.
+To align these disparate scales, we establish a per-observation reference that reflects the baseline variation among normal patches.
+First, we match each uncompressed canonical token to the nearest eligible uncompressed canonical token. We exclude its source image for $N>1$ and its spatial neighborhood for $N=1$, as defined below. We floor the median nearest distance at $10^{-3}$ to obtain $\sigma_m$ and set $\tau_m=\max\{\beta\sigma_m,10^{-4}\}$. With this temperature fixed, we compute a multiset $D_m$ of support energies for scale calibration.
+For $N > 1$, matching self-similar patches of the same image would underestimate the reference; thus, Leave-Source-Out (LSO) matches the tokens of support image $i$ exclusively against the bank built from the other support images, $B_m^{\setminus i}$, with the view selection and offsets of \cref{sec:method:pose} computed from image $i$ as the query:
+\begin{equation}
+  D_m^{\text{LSO}} = \Bigl\{ F_m\bigl(x_i^s, p \mid B_m^{\setminus i}\bigr) \Bigr\}_{i=1,\dots,N,\; p}.
+  \label{eq:lso}
+\end{equation}
+When $N = 1$, where cross-image pairs are unavailable, we adopt Leave-Neighborhood-Out (LNO) as a surrogate, matching each token against the tokens of the same image whose patch centers lie farther than $0.1$ from it after normalization by the shorter grid side. For row $h$ and column $w$ on a $G_h \times G_w$ grid, write $\tilde p=(h+\tfrac12,w+\tfrac12)/\min(G_h,G_w)$ using zero-based indices. The eligible tokens have equal mass:
+\begin{equation}
+  D_m^{\text{LNO}} = \Bigl\{ F_m\bigl(x_1^s, p \mid \{ f_m(x_1^s, p') : \| \tilde p' - \tilde p \|_2 > 0.1 \}\bigr) \Bigr\}_{p}.
+  \label{eq:lno}
+\end{equation}
+Excluding a spatial neighborhood instead of a single token prevents the adjacent, nearly identical tokens from setting the reference close to zero.
+Setting $D_m = D_m^{\text{LSO}}$ for $N > 1$ and $D_m = D_m^{\text{LNO}}$ for $N = 1$, we define the reference scale with an upper quantile $\mathcal{Q}_q$, a non-parametric order statistic that needs no distributional assumption:
+\begin{equation}
+  c_m = \max \left\{ \mathcal{Q}_q(D_m), \, \epsilon \right\}, \qquad z_m(x^q, p) = \frac{F_m(x^q, p)}{c_m},
+  \label{eq:scale-cm}
+\end{equation}
+where we set $q=0.95$, and $\epsilon=10^{-4}$ ensures numerical stability.
+The calibrated score $z_m$ expresses the query energy relative to an upper reference of normal variation; $z_m=1$ is a scale reference, not a decision threshold.
+We use an upper quantile instead of a central statistic because low-FPR localization is governed by the upper tail of the normal scores.
+
+Even after scale alignment, different layers retain complementary roles: deep layers provide global context, whereas shallow layers capture local appearance.
+We therefore fuse them asymmetrically, treating the deep layers ($l \in \{11, 23\}$) as the base and adding the shallow layer ($l = 5$) with a small weight:
+\begin{equation}
+  S_{r}(x^q, p) = \sum_{l \in \mathcal{L}} \alpha_l \, z_{l,r}(x^q, p),
+  \label{eq:layer-fusion}
+\end{equation}
+where $(\alpha_5, \alpha_{11}, \alpha_{23}) = (\lambda, 0.5, 0.5)$ with $\lambda = 0.125$.
+Since $z_m = F_m / c_m$, this is a linear combination of raw energies $F_{l,r}$ with effective weights $\alpha_l / c_{l,r}$.
+
+\subsection{Multi-Resolution Order-Statistic Aggregation}
+\label{sec:method:aggregation}
+
+Each fused score map $S_{r}(x^q)$ is bilinearly interpolated to the query resolution $(H, W)$ (hereafter, $p$ denotes an aligned pixel location).
+Because the most responsive resolution varies with defect scale, \method{} weights scores by their local rank using monotonically increasing coefficients rather than fixing static weights per resolution.
+This design balances the signal dilution of an arithmetic mean against the noise vulnerability of max pooling.
+At each pixel location $p$, the $R=|\mathcal{R}|$ resolution-specific scores are ordered as $S_{(1)}(x^q,p) \le \cdots \le S_{(R)}(x^q,p)$.
+To avoid post-hoc heuristic tuning without defective validation data, we define these rank weights using the Rényi harmonic sums~\cite{renyi1953order} $a_k = \sum_{j=1}^k (R - j + 1)^{-1}$ as a parameter-free ordered weighted averaging (OWA)~\cite{yager1988owa} baseline.
+Normalizing them as $w_k = a_k / \sum_{j=1}^R a_j$ yields $w = (\frac{1}{16}, \frac{7}{48}, \frac{13}{48}, \frac{25}{48})$ for $R=4$:
+\begin{equation}
+  A(x^q, p) = \sum_{k=1}^R w_k \, S_{(k)}(x^q, p) = \mu(p) + E(p),
+  \label{eq:scale-renyi-mean}
+\end{equation}
+where $\mu(p) = \frac{1}{R} \sum_{r\in\mathcal{R}} S_r(x^q,p)$ denotes the mean resolution response.
+Here, $E(p) = (9g_1(p) + 14g_2(p) + 13g_3(p)) / 48 \ge 0$, defined with adjacent rank gaps $g_k(p) = S_{(k+1)}(x^q,p) - S_{(k)}(x^q,p) \ge 0$, acts as a non-negative excess response that accentuates pronounced score divergence across resolutions.
+The weights depend on nothing but $R$ and lie between those of the mean and those of the maximum.
+
+Two label-free steps act on the map of each query.
+First, pixels at or above the 99th percentile of $A(x^q)$ are grouped into 8-connected components, and each component is set to its maximum, so that a defect region receives a uniform score instead of a single peak (the \textit{component step}).
+Second, if the noise level of the query, estimated by the method of Immerkær~\cite{immerkaer1996noise}, exceeds nine times the median noise level of the support images, only the two lowest resolutions enter \eqref{eq:scale-renyi-mean} (the \textit{noise guard}), which limits the response to sensor noise that the higher resolutions resolve at the patch level.
+Finally, the image-level score is the average of $A$ over the top 1\% pixels $\Omega_{0.01}$, where $|\Omega_{0.01}| = \max\{1, \lfloor 0.01HW \rfloor\}$:
+\begin{equation}
+  s(x^q) = \frac{1}{|\Omega_{0.01}|} \sum_{p \in \Omega_{0.01}} A(x^q, p).
+  \label{eq:image-score}
+\end{equation}
+
+\subsection{Computational Complexity}
+\label{sec:method:complexity}
+
+With a patch size of 14, a square image yields $T_r = (r/14)^2$ tokens, that is, 1{,}024 to 6{,}400 tokens for the four resolutions.
+Each support image contributes $\min\{T_r, M\}$ canonical prototypes per layer and resolution, so the canonical banks hold $21{,}504\, N$ prototypes in total for square images; if the gate is open, the rotated views add at most 7{,}168 prototypes per layer and support image (14{,}336 for $N=1$).
+Compression thus caps the bank at high resolutions, where an uncompressed bank would grow with $T_r$.
+Fitting needs $N|\mathcal{R}|$ backbone forward passes for the canonical views and $NV$ passes at $r_0$ for the pose statistics; an open gate adds $N(V-1)|\mathcal{R}|$ passes.
+A query needs $|\mathcal{R}|$ forward passes, each of which yields the tokens of all layers, and the three additional passes together process 1.16 times as many tokens as the pass at the highest resolution.
+The energy of \eqref{eq:energy} requires the distances to all prototypes of the bank, as exhaustive nearest-neighbor search does, plus one log-sum-exp, which costs $O(T_r |B_m| C)$ per unit for feature dimension $C$.
+The supplementary material gives the complete procedure and the cost of each step, and \cref{sec:experiments:cost} reports recorded times.

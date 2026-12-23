@@ -1,0 +1,16 @@
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr}
+\toprule
+& \multicolumn{2}{c}{2-shot} & \multicolumn{2}{c}{16-shot} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & Regular & Shifted & Regular & Shifted \\
+\midrule
+PatchCore & 42.98 & 42.30 & 54.32 & 52.97 \\
+AnomalyDINO & 42.79 & 39.52 & 49.91 & 44.12 \\
+FastRecon & 17.61 & 16.82 & 38.19 & 35.54 \\
+RAD & 31.53 & 31.71 & 43.14 & 43.02 \\
+SubspaceAD & \underline{58.86} & 49.65 & \underline{63.10} & 52.37 \\
+SuperAD & 51.06 & \underline{49.96} & 58.58 & \underline{56.33} \\
+RegAD (224) & 16.75 & 14.95 & 24.11 & 20.88 \\
+\textbf{\method{} (Ours)} & \textbf{59.58} & \textbf{58.43} & \textbf{63.27} & \textbf{61.74} \\
+\bottomrule
+\end{tabular*}

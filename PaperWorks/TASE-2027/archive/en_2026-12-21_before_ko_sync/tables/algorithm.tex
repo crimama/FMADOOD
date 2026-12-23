@@ -1,0 +1,24 @@
+\begin{algorithm}[H]
+\caption{\method{}: fitting on the normal support and inference on a query. Equation numbers refer to the main paper.}
+\label{alg:scopead}
+\footnotesize
+\textbf{Input:} normal support $\mathcal{S}$, frozen ViT, layers $\mathcal{L}$, resolutions $\mathcal{R}$, prototypes $M$, views $V$, gate ratio $\eta$, temperature factor $\beta$, saturation $\rho_0$, quantile $q$, weight $\lambda$.\\[2pt]
+\textbf{Fitting (once per product)}
+\begin{enumerate}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+  \item Rotate every support image to its $V$ angles and extract the layer-23 tokens at $r_0$. For $N>1$, compute the support misfits $\Delta^{s}_{i,v}$ and open the class gate if $\min \Delta^{s}_{i,v}/\Delta^{s}_{i,0} \le \eta$. For $N=1$, open the gate and set the support-misfit term of (\ref{M-eq:pose-offset}) to zero.
+  \item For each resolution $r \in \mathcal{R}$, extract the $\ell_2$-normalized tokens of all layers in $\mathcal{L}$ for the canonical view of every support image, and for the rotated views if the gate is open.
+  \item Partition the tokens of each image and view into $M$ cells on the joint descriptor, and store the per-layer prototypes and masses (\ref{M-eq:prototype}) in the banks $B_{l,r}$.
+  \item For each unit, match uncompressed canonical tokens across sources ($N>1$) or outside the spatial neighborhood ($N=1$). Floor the median nearest distance at $10^{-3}$ to obtain $\sigma_m$, then set $\tau_m=\max\{\beta\sigma_m,10^{-4}\}$.
+  \item With $\tau_m$ fixed, compute $D_m$ against the other sources' active prototype banks for LSO (\ref{M-eq:lso}) or the eligible canonical tokens for LNO (\ref{M-eq:lno}). Set $c_m=\max\{\mathcal Q_q(D_m),\epsilon\}$.
+\end{enumerate}
+\textbf{Inference (per query $x^q$)}
+\begin{enumerate}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+  \item For each resolution $r$, extract the query tokens of all layers with one forward pass.
+  \item If the gate is open, compute the query misfits $\Delta^{q}_{i,v}$ from the tokens at $r_0$, keep the views that pass the misfit test, and set their offsets $o_{i,v}$ (\ref{M-eq:pose-offset}).
+  \item For each unit $m$, compute the saturated free energy $F_m(x^q,p)$ (\ref{M-eq:energy}) and the calibrated score $z_m = F_m / c_m$ (\ref{M-eq:scale-cm}).
+  \item Fuse the layers into $S_{r}$ with weights $(\lambda, 0.5, 0.5)$ (\ref{M-eq:layer-fusion}) and interpolate to $H \times W$.
+  \item At each pixel, sort the $R$ scores and combine them with the rank weights $w_k$ into $A(x^q,p)$ (\ref{M-eq:scale-renyi-mean}), using only the two lowest resolutions if the noise guard is active; fill the components above the 99th percentile with their maxima.
+  \item Compute the image-level score $s(x^q)$ as the mean of the top 1\% of $A$ (\ref{M-eq:image-score}).
+\end{enumerate}
+\textbf{Output:} anomaly map $A(x^q)$ and image-level score $s(x^q)$.
+\end{algorithm}
