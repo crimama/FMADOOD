@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import font_manager
-from matplotlib.patches import Circle, Polygon, Rectangle
+from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
 from matplotlib.transforms import Affine2D
 
 PAPER = Path(__file__).resolve().parents[1]
@@ -28,88 +28,142 @@ OUT = SOURCE / "overview_submission" / "fig_scopead_overview_submission"
 SAMPLE = "walnuts_s02_006_shift_2"
 SCALES = (448, 672, 896, 1120)
 LAYERS = (5, 11, 23)
-LAYER_WEIGHTS = {5: .125, 11: .5, 23: .5}
+LAYER_WEIGHTS = {5: 0.125, 11: 0.5, 23: 0.5}
 RANK_WEIGHTS = np.array([1 / 16, 7 / 48, 13 / 48, 25 / 48])
-# Coordinates in the displayed S_r arrays, in (x, y) order. No mask is used.
-POINTS = {"P": (131, 373), "Q": (274, 203)}
-WIDTH, HEIGHT = 520, 244  # PDF points, origin at the upper left
-FONT = "Times New Roman"
-INK, GRAY, RULE = "#172B3E", "#41566A", "#B5C8D3"
-TEAL, SEA, MINT = "#006F67", "#3AAB98", "#E4F4F0"
-BLUE, SKY, PALE = "#185B9D", "#639ED1", "#E6F0FA"
-ORANGE = "#CC5519"
+
+# Crisp IEEE 2-column full width (7.97 in x 4.04 in), origin at upper left
+WIDTH, HEIGHT = 574.0, 291.0
 ZMAX = 2.0
+FONT = "Times New Roman"
 
 # User fonts may be visible to fontconfig before Matplotlib refreshes its cache.
 if shutil.which("fc-list"):
     paths = subprocess.check_output(["fc-list", "-f", "%{file}\n", FONT], text=True)
     for path in paths.splitlines():
-        font_manager.fontManager.addfont(path)
+        if path.strip():
+            font_manager.fontManager.addfont(path.strip())
 font_manager.findfont(FONT, fallback_to_default=False)
 
+BLACK = "#111111"
+CHARCOAL = "#333333"
+MUTED = "#555555"
+HAIRLINE = "#C8C8C8"
+OFFLINE_BG = "#F6FAFA"
+OFFLINE_EC = "#6EA69E"
+
+BLUE = "#1D5B9B"
+BLUE_LIGHT = "#D9E8F6"
+TEAL = "#137A6E"
+TEAL_LIGHT = "#DCF2EE"
+ORANGE = "#D6491F"
+ORANGE_LIGHT = "#FDEBE4"
+RED = "#C62828"
+PLUM = "#6A4C93"
+PLUM_LIGHT = "#EFEAF7"
+
 plt.rcParams.update({
-    "font.family": FONT, "mathtext.fontset": "custom",
-    "mathtext.rm": FONT, "mathtext.it": f"{FONT}:italic",
-    "mathtext.bf": f"{FONT}:bold", "mathtext.bfit": f"{FONT}:italic:bold",
-    "mathtext.cal": FONT, "mathtext.sf": FONT, "mathtext.tt": FONT,
-    "font.size": 8, "svg.fonttype": "none", "pdf.fonttype": 42,
-    "ps.fonttype": 42, "image.composite_image": False,
+    "font.family": FONT,
+    "mathtext.fontset": "custom",
+    "mathtext.rm": FONT,
+    "mathtext.it": f"{FONT}:italic",
+    "mathtext.bf": f"{FONT}:bold",
+    "mathtext.bfit": f"{FONT}:italic:bold",
+    "mathtext.cal": FONT,
+    "mathtext.sf": FONT,
+    "mathtext.tt": FONT,
+    "font.size": 8.5,
+    "svg.fonttype": "none",
+    "pdf.fonttype": 42,
+    "ps.fonttype": 42,
+    "image.composite_image": False,
 })
 
 
 class Canvas:
     def __init__(self):
-        self.fig = plt.figure(figsize=(WIDTH / 72, HEIGHT / 72), facecolor="white")
+        self.fig = plt.figure(figsize=(WIDTH / 72.0, HEIGHT / 72.0), facecolor="white")
         self.ax = self.fig.add_axes([0, 0, 1, 1])
         self.ax.set(xlim=(0, WIDTH), ylim=(HEIGHT, 0), aspect="equal")
         self.ax.axis("off")
         self.labels = []
 
-    def text(self, x, y, label, size=8, color=INK, bold=False, ha="center", **opts):
-        artist = self.ax.text(x, y, label, fontsize=size, color=color, ha=ha,
-                              va="center", weight="bold" if bold else "normal",
-                              linespacing=1.1, zorder=12, **opts)
+    def box(self, x, y, w, h, fc="white", ec=BLACK, lw=0.95, ls="-", z=3, alpha=1.0):
+        p = Rectangle((x, y), w, h, facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z, alpha=alpha)
+        self.ax.add_patch(p)
+        return p
+
+    def poly(self, pts, fc="white", ec=BLACK, lw=0.95, ls="-", z=3, alpha=1.0):
+        p = Polygon(pts, closed=True, facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z, alpha=alpha)
+        self.ax.add_patch(p)
+        return p
+
+    def text(self, x, y, s, size=8.0, color=BLACK, bold=False, italic=False, ha="center", va="center", z=12, bbox=None):
+        artist = self.ax.text(
+            x, y, s, fontsize=size, color=color, ha=ha, va=va,
+            fontfamily=FONT,
+            weight="bold" if bold else "normal",
+            style="italic" if italic else "normal",
+            linespacing=1.10, zorder=z, bbox=bbox
+        )
         self.labels.append(artist)
+        return artist
 
-    def title(self, x, y, letter, label, color=BLUE):
-        self.text(x, y, f"({letter})", 10, color, True, "left")
-        self.text(x+15, y, label, 10, INK, True, "left")
+    def line(self, pts, color=CHARCOAL, lw=0.95, ls="-", z=4):
+        xs, ys = zip(*pts)
+        self.ax.plot(xs, ys, color=color, lw=lw, ls=ls, zorder=z, solid_capstyle="round", solid_joinstyle="round")
 
-    def line(self, pts, color=GRAY, width=.8, style="-", z=3):
-        self.ax.plot(*zip(*pts), color=color, lw=width, ls=style, zorder=z,
-                     solid_capstyle="butt", solid_joinstyle="round")
+    def arrow(self, p0, p1, color=BLACK, lw=1.3, rad=0.0, head=8.0, z=7):
+        arr = FancyArrowPatch(
+            p0, p1,
+            connectionstyle=f"arc3,rad={rad}",
+            arrowstyle=f"-|>,head_length={head*0.55},head_width={head*0.34}",
+            color=color, linewidth=lw, shrinkA=0, shrinkB=0, zorder=z
+        )
+        self.ax.add_patch(arr)
+        return arr
 
-    def arrow(self, *pts, color=GRAY, width=1, head=4.2):
-        tip = np.asarray(pts[-1], float)
-        vec = tip - pts[-2]
-        d = vec / np.linalg.norm(vec)
-        side = np.array([-d[1], d[0]]) * head * .54
-        base = tip - head*d
-        self.line([*pts[:-1], base + .6*d], color, width, z=6)
-        self.ax.add_patch(Polygon([tip, base+side, base-side], fc=color,
-                                  ec="none", zorder=7))
+    def ortho_arrow(self, pts, color=BLACK, lw=1.3, head=4.4, z=7):
+        p_prev = np.asarray(pts[-2], dtype=float)
+        p_tip = np.asarray(pts[-1], dtype=float)
+        vec = p_tip - p_prev
+        d = vec / max(np.linalg.norm(vec), 1e-6)
+        side = np.array([-d[1], d[0]]) * head * 0.48
+        base = p_tip - head * d
+        self.line([*pts[:-1], tuple(base + 0.4 * d)], color=color, lw=lw, z=z)
+        self.ax.add_patch(Polygon([p_tip, base + side, base - side], fc=color, ec="none", zorder=z + 0.5))
 
-    def box(self, x, y, w, h, fill="white", edge=RULE, lw=.6, z=2):
-        self.ax.add_patch(Rectangle((x, y), w, h, facecolor=fill,
-                                    edgecolor=edge, linewidth=lw, zorder=z))
+    def dot(self, x, y, r, fc, ec=BLACK, lw=0.7, z=7, alpha=1.0):
+        self.ax.add_patch(Circle((x, y), r, facecolor=fc, edgecolor=ec, linewidth=lw, zorder=z, alpha=alpha))
 
-    def dot(self, x, y, r, color, edge="none", lw=0, z=7):
-        self.ax.add_patch(Circle((x, y), r, facecolor=color, edgecolor=edge,
-                                 linewidth=lw, zorder=z))
+    def ring(self, x, y, r, ec=BLACK, lw=0.95, ls="--", fc="none", z=4, alpha=1.0):
+        self.ax.add_patch(Circle((x, y), r, facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z, alpha=alpha))
 
-    def image(self, x, y, w, array, *, score=False, angle=0, z=2):
-        h = w*array.shape[0]/array.shape[1]
-        tr = Affine2D().rotate_deg_around(x+w/2, y+h/2, angle) + self.ax.transData
+    def snowflake(self, cx, cy, r=3.8, color=BLUE, z=10):
+        for deg in (0, 60, 120):
+            rad = np.deg2rad(deg)
+            dx, dy = r * np.cos(rad), r * np.sin(rad)
+            self.line([(cx - dx, cy - dy), (cx + dx, cy + dy)], color=color, lw=0.95, z=z)
+            for sign in (-1, 1):
+                tx, ty = cx + sign * 0.62 * dx, cy + sign * 0.62 * dy
+                for bdeg in (deg + 42, deg - 42):
+                    brad = np.deg2rad(bdeg)
+                    bx, by = sign * 0.34 * r * np.cos(brad), sign * 0.34 * r * np.sin(brad)
+                    self.line([(tx, ty), (tx + bx, ty + by)], color=color, lw=0.7, z=z)
+        self.dot(cx, cy, r * 0.22, "white", color, 0.6, z=z + 0.5)
+
+    def image(self, x, y, w, h, array, *, score=False, angle=0.0, ec=BLACK, lw=0.85, ls="-", z=4):
+        tr = Affine2D().rotate_deg_around(x + w / 2, y + h / 2, angle) + self.ax.transData
         opts = dict(cmap="inferno", vmin=0, vmax=ZMAX) if score else {}
-        raster = self.ax.imshow(array, origin="upper", extent=(x, x+w, y+h, y),
-                                interpolation="none" if angle else "bilinear",
-                                transform=tr, zorder=z, **opts)
-        edge = Rectangle((x, y), w, h, fill=False, ec="white",
-                         lw=.65, transform=tr, zorder=z+.2)
+        im = self.ax.imshow(
+            array, origin="upper", extent=(x, x + w, y + h, y),
+            interpolation="none" if angle else "bilinear",
+            transform=tr, zorder=z, **opts
+        )
+        rect = Rectangle((x, y), w, h, fill=False, ec=ec, lw=lw, ls=ls, transform=tr, zorder=z + 0.3)
         if angle:
-            # Clip the rasterized bounding box to the tilted photo also in Agg.
-            raster.set_clip_path(edge.get_path(), edge.get_transform())
-        self.ax.add_patch(edge)
+            im.set_clip_path(rect.get_path(), rect.get_transform())
+        self.ax.add_patch(rect)
+        return rect
 
     def validate_text_bounds(self):
         self.fig.canvas.draw()
@@ -125,179 +179,276 @@ class Canvas:
             raise RuntimeError(f"Labels outside the exported page: {outside}")
 
 
-def encoder(c, x, y, color, fill):
-    # Overlapping patch grids denote the different input resolutions.
-    for i, n in enumerate((3, 4, 5, 6)):
-        xx, yy = x-8+i*5, y-14+i*3
-        s = 19+i*2
-        c.box(xx-s/2, yy, s, s, fill, color, .65, 2+i)
-        for k in range(1, n):
-            v = k*s/n
-            c.line([(xx-s/2+v, yy), (xx-s/2+v, yy+s)], color, .35, z=2.5+i)
-            c.line([(xx-s/2, yy+v), (xx+s/2, yy+v)], color, .35, z=2.5+i)
-
-
-def reference_scores(c, stats, x0, baseline, height, *, aligned):
-    """Two empirical support histograms with a common Q95 after scaling."""
-    span = 1.8 if aligned else .56
-    width = 64
-    for layer, color, fill in ((23, TEAL, MINT), (11, "#545986", "#E5E7F6")):
+def draw_histograms(c: Canvas, stats, x0, baseline, width, height, *, aligned):
+    span = 1.85 if aligned else 0.56
+    layers_cfg = ((5, ORANGE, ORANGE_LIGHT), (11, PLUM, PLUM_LIGHT), (23, TEAL, TEAL_LIGHT))
+    q_last = x0
+    for layer, col, fill in layers_cfg:
         h = stats["lso_histograms"][f"L{layer}_r672"]
-        divisor = h["q95"] if aligned else 1
-        x = x0 + width * np.asarray(h["edges"]) / (span*divisor)
-        mid = (x[1:]+x[:-1])/2
-        y = baseline - height * np.array(h["density"])/max(h["density"])
-        c.ax.fill_between(mid, baseline, y, facecolor=fill, alpha=.72)
-        c.line(list(zip(mid, y)), color, .75)
-        if not aligned or layer == 23:
-            q = x0 + width*h["q95"]/(span*divisor)
-            c.line([(q, baseline-height-1), (q, baseline)], INK if aligned else color,
-                   .85, (0, (2.2, 1.25)))
-    c.line([(x0-1, baseline), (x0+width, baseline)], GRAY, .6)
+        div = h["q95"] if aligned else 1.0
+        edges = np.asarray(h["edges"], dtype=float)
+        xs = x0 + width * edges / (span * div)
+        mid = 0.5 * (xs[1:] + xs[:-1])
+        mask = mid <= x0 + width + 0.5
+        mid = mid[mask]
+        dens = np.asarray(h["density"], dtype=float)[mask]
+        ys = baseline - height * (dens / max(dens.max(), 1e-9))
+        c.ax.fill_between(mid, baseline, ys, facecolor=fill, alpha=0.55, zorder=3)
+        c.line(list(zip(mid, ys)), color=col, lw=1.1, z=5)
+        q = x0 + width * (h["q95"] / (span * div))
+        q_last = q
+        if not aligned:
+            c.line([(q, baseline - height - 1), (q, baseline)], color=col, lw=0.95, ls="--", z=6)
     if aligned:
-        c.text(q, baseline+5.4, "1", 7.5, INK, True)
-    else:
-        c.text(x0+32, baseline-height-7, "Q95", 8, TEAL, True)
+        c.line([(q_last, baseline - height - 1), (q_last, baseline)], color=BLACK, lw=1.3, ls="--", z=7)
+    c.line([(x0 - 1, baseline), (x0 + width + 1, baseline)], color=BLACK, lw=0.9, z=6)
 
 
-def support(c, data, stats):
-    c.title(2, 8, "a", "Observation expansion", TEAL)
-    c.text(308, 8, "Once per class", 7.8, TEAL, True, "right")
-    c.line([(2, 19), (309, 19)], TEAL, .85)
-    # The rotated cards illustrate candidate views, not selected angles.
-    c.image(10, 32, 41, data["support_1"], angle=15)
-    c.image(6, 38, 41, data["support_0"], angle=-9, z=3)
-    c.image(3, 43, 42, data["support_0"], z=4)
-    c.text(27, 88, "Supports", bold=True)
-    c.text(27, 98, "Gated rotations", 7.4, TEAL)
-    c.arrow((57, 55), (69, 55))
-    encoder(c, 90, 53, TEAL, MINT)
-    c.text(90, 88, "Frozen ViT", bold=True)
-    c.text(90, 98, "4 resolutions", 7.5, GRAY)
-    c.arrow((111, 55), (123, 55))
+def draw_diagram(c: Canvas, data, stats) -> float:
+    rgb = data["rgb"]
+    patch_norm = rgb[160:250, 180:270]
+    patch_def = rgb[375:475, 92:192]
 
-    # One bank per (layer, resolution). Circle areas denote prototype masses.
-    for i, layer in enumerate(LAYERS):
-        y = 42 + 15*i
-        c.text(139, y, f"L{layer}", 7.6, GRAY, True, "right")
-        for j, scale in enumerate(SCALES):
-            x = 153 + j*21
-            if i == 0:
-                c.text(x, 28, str(scale), 7.5, GRAY, True)
-            c.box(x-9.4, y-6.3, 18.8, 12.6, MINT, "#9ACDC2", .5)
-            sizes = np.roll([3.35, 1.6, 2.25], (i+2*j) % 3)
-            for (dx, dy), r in zip([(-4.8, .6), (.4, -2.2), (4.8, 1.7)], sizes):
-                c.dot(x+dx, y+dy, r, TEAL)
-    c.text(180, 90, r"12 prototype banks  $B_m$", 8.2, TEAL, True)
-    c.arrow((229, 55), (241, 55))
-    reference_scores(c, stats, 245, 76, 40, aligned=False)
-    c.text(277, 90, r"Reference $c_m$", 8.2, TEAL, True)
+    # Whole-figure outer outline + integrated legend divider
+    c.box(3, 3, WIDTH - 6, HEIGHT - 6, fc="none", ec=BLACK, lw=1.1, z=15)
+    c.line([(3, 264), (WIDTH - 3, 264)], color=BLACK, lw=0.95, z=15)
+
+    # Top phase headers (Horizontal Axis: Phase 1 vs. Phase 2)
+    c.line([(10, 21.5), (294, 21.5)], color=TEAL, lw=1.6, z=3)
+    c.text(152, 13.0, "Phase 1.  Independent Memory Banks, 1-NN & SFE Penalty", size=9.2, color=TEAL, bold=True)
+
+    c.line([(302, 21.5), (564, 21.5)], color=BLUE, lw=1.6, z=3)
+    c.text(433, 13.0, "Phase 2.  Q95 Scaling & Multi-Scale Integration", size=9.2, color=BLUE, bold=True)
+
+    # Single vertical dashed divider between Phase 1 and Phase 2
+    c.line([(298, 25), (298, 259)], color=HAIRLINE, lw=0.85, ls="--", z=2.5)
+
+    # Support Time (Offline, Once per Class) dashed teal enclosure
+    c.box(10, 26, 385, 102, fc=OFFLINE_BG, ec=OFFLINE_EC, lw=0.85, ls="--", z=1.5)
+    c.text(14, 34.5, "Support Time (Offline)\nOnce per Class", size=6.7, color=TEAL, bold=True, italic=True, ha="left")
+
+    # Top-Left (Support Time): (a) Support + Pose Gate -> Frozen DINOv2
+    c.image(14, 49, 23, 18.5, data["support_0"], angle=0, ec=BLACK, lw=0.85, z=4)
+    c.image(27, 55, 23, 18.5, data["support_0"], angle=36, ec=BLACK, lw=0.85, z=5)
+    c.image(41, 49, 23, 18.5, data["support_1"], angle=0, ec="#888888", lw=0.75, ls="--", z=4)
+    c.line([(42, 66.5), (63, 50)], color=RED, lw=1.45, z=7)
+    c.text(13, 91.5, "(a) Support + Pose Gate", size=7.1, color=BLACK, bold=True, ha="left")
+    c.text(13, 101.5, "Keep valid views; prune rest", size=6.0, color=MUTED, italic=True, ha="left")
+
+    c.arrow((66, 63), (75, 63), color=TEAL, lw=1.25)
+
+    c.poly([(76, 43), (111, 50), (111, 80), (76, 87)], fc=BLUE_LIGHT, ec=BLACK, lw=1.0, z=4)
+    c.snowflake(93.5, 55, r=3.6, color=BLUE, z=6)
+    c.text(93.5, 66.5, "DINOv2", size=7.3, bold=True, z=6)
+    c.text(93.5, 76, "4 Scales", size=6.4, color=BLUE, bold=True, z=6)
+
+    c.arrow((112, 65), (130, 65), color=TEAL, lw=1.5, head=8.2)
+
+    # Dotted shared-weight connector
+    c.line([(93.5, 87), (93.5, 125)], color=BLUE, lw=0.9, ls=":", z=3)
+    c.line([(93.5, 142), (93.5, 151)], color=BLUE, lw=0.9, ls=":", z=3)
+    c.text(97.5, 109, "shared", size=6.1, color=BLUE, italic=True, ha="left")
+
+    # Bottom-Left (Query Time): Query Image -> Shared DINOv2 -> 12 Memory Banks
+    c.text(13, 136, "Query Time (Online, Per Query)", size=7.1, color=BLUE, bold=True, italic=True, ha="left")
+    qx, qy, qw, qh = 13, 149, 53, 46
+    c.image(qx, qy, qw, qh, rgb, ec=BLACK, lw=1.0, z=4)
+    for k in range(1, 4):
+        c.line([(qx + k * qw / 4, qy), (qx + k * qw / 4, qy + qh)], color="white", lw=0.55, z=5)
+        c.line([(qx, qy + k * qh / 4), (qx + qw, qy + k * qh / 4)], color="white", lw=0.55, z=5)
+    c.box(qx + 15.8, qy + 14.2, 9.5, 9.5, fc="none", ec="#4EA1F3", lw=1.45, z=6)
+    c.box(qx + 6.6, qy + 31.6, 10.6, 10.6, fc="none", ec=RED, lw=1.45, z=6)
+    c.text(39.5, 206, "Query Image", size=7.8, bold=True)
+    c.text(39.5, 216.5, "Patch tokens", size=6.4, color=MUTED, italic=True)
+
+    c.arrow((68, 172), (75, 172), color=BLACK, lw=1.25)
+    c.poly([(76, 151), (111, 158), (111, 188), (76, 195)], fc=BLUE_LIGHT, ec=BLACK, lw=1.0, z=4)
+    c.snowflake(93.5, 163, r=3.6, color=BLUE, z=6)
+    c.text(93.5, 174.5, "Shared", size=7.1, bold=True, z=6)
+    c.text(93.5, 184, "DINOv2", size=7.1, color=BLUE, bold=True, z=6)
+
+    c.ortho_arrow([(112, 172), (121, 172), (121, 103), (130, 103)], color=BLACK, lw=1.4)
+    c.text(121, 141, "Pose\nfilter", size=5.9, color=CHARCOAL, italic=True,
+           bbox=dict(fc="white", ec="none", pad=0.6))
+
+    # Center Hero Hub: 12 Independent Memory Banks
+    c.box(131, 30, 158, 94, fc="white", ec=TEAL, lw=1.35, z=3)
+    c.text(210, 39.0, "12 Independent Memory Banks", size=8.4, color=BLACK, bold=True)
+    c.text(210, 48.0, "3 Layers × 4 Scales · Prototypes + Frequency", size=6.4, color=MUTED, italic=True)
+
+    layers_meta = [("L5", ORANGE, ORANGE_LIGHT), ("L11", PLUM, PLUM_LIGHT), ("L23", TEAL, TEAL_LIGHT)]
+    bx0, by0 = 156, 63
+    cw, ch = 29.0, 14.8
+    gx_gap, gy_gap = 3.5, 4.0
+
+    for j, sc in enumerate(SCALES):
+        c.text(bx0 + j * (cw + gx_gap) + cw / 2, by0 - 5.2, str(sc), size=6.8, color=CHARCOAL, bold=True)
+
+    focus_rect = None
+    for i, (lname, ec, fc) in enumerate(layers_meta):
+        ry = by0 + i * (ch + gy_gap)
+        c.text(bx0 - 4.0, ry + ch / 2, lname, size=7.1, color=ec, bold=True, ha="right")
+        for j in range(4):
+            rx = bx0 + j * (cw + gx_gap)
+            is_focus = (i == 2 and j == 1)
+            c.box(rx, ry, cw, ch, fc=fc, ec=BLACK if is_focus else ec, lw=1.45 if is_focus else 0.85, z=5 if is_focus else 4)
+            if is_focus:
+                focus_rect = (rx, ry, cw, ch)
+            radii = np.roll([3.0, 1.4, 2.2, 1.6], (i + 2 * j) % 4)
+            offsets = [(-8.6, 0.6), (-2.3, -2.5), (3.7, 1.7), (8.9, -1.6)]
+            for (dx, dy), rr in zip(offsets, radii):
+                c.dot(rx + cw / 2 + dx, ry + ch / 2 + dy, rr, ec, "none", 0, z=6)
+
+    # Pure Magnified Inset: (b) Inside Each Bank (no pipeline arrows attached)
+    fx, fy, fw, fh = focus_rect
+    c.poly([(fx, fy + fh), (fx + fw, fy + fh), (289, 144), (131, 144)], fc="#F4F9F8", ec="none", lw=0, z=2, alpha=0.8)
+    c.line([(fx, fy + fh), (131, 144)], color=TEAL, lw=0.9, ls="--", z=5)
+    c.line([(fx + fw, fy + fh), (289, 144)], color=TEAL, lw=0.9, ls="--", z=5)
+
+    c.box(131, 144, 158, 114, fc="white", ec="#7A9A96", lw=0.9, ls="--", z=3)
+    c.text(210, 153.5, "(b) Inside Each Bank: 1-NN → + SFE Penalty", size=7.6, color=BLACK, bold=True)
+
+    c.line([(215, 162), (215, 241)], color="#E0E6EA", lw=0.8, ls=":", z=3)
+    c.text(174, 163, "1. Raw 1-NN", size=6.2, color=BLUE, bold=True)
+    c.text(253, 163, "2. + SFE Penalty", size=6.2, color=ORANGE, bold=True)
+
+    c.image(136, 173, 19, 19, patch_norm, ec=BLUE, lw=1.15, z=5)
+    c.ax.plot(162.5, 182.5, marker="^", color=BLUE, mec=BLACK, mew=0.8, ms=7.2, zorder=8)
+    c.arrow((168, 182.5), (199.5, 182.5), color=BLUE, lw=1.6, z=7)
+    c.text(183.5, 175, "1-NN", size=6.5, color=BLUE, bold=True)
+    c.ring(215, 182.5, 13.0, ec=BLUE, lw=0.9, ls="--", fc="#EBF4FC", z=3.5, alpha=0.55)
+    for dx, dy, rr in [(0, 0, 3.6), (-6.0, -3.8, 2.2), (6.0, -4.8, 2.1), (-5.0, 5.5, 2.0), (5.5, 4.4, 2.3), (0, -6.8, 1.8)]:
+        c.dot(215 + dx, 182.5 + dy, rr, "#4EA1F3", BLACK, 0.65, z=6)
+    c.text(259, 182.5, "Dense\n→ No pen.", size=6.7, color=BLUE, bold=True)
+
+    c.image(136, 213, 19, 19, patch_def, ec=RED, lw=1.15, z=5)
+    c.ax.plot(162.5, 222.5, marker="^", color=RED, mec=BLACK, mew=0.8, ms=7.2, zorder=8)
+    c.arrow((168, 222.5), (199.5, 222.5), color=BLUE, lw=1.6, z=7)
+    c.text(183.5, 215, "Same 1-NN", size=6.3, color=BLUE, italic=True)
+    c.ring(215, 222.5, 11.2, ec=ORANGE, lw=0.9, ls="--", fc="#FFF5F0", z=3.5, alpha=0.6)
+    c.dot(215, 222.5, 2.5, "#888888", BLACK, 0.75, z=6)
+    c.arrow((219.5, 222.5), (281, 222.5), color=ORANGE, lw=2.1, z=7)
+    c.text(251, 213.5, "+ Rarity Pen.", size=6.8, color=ORANGE, bold=True)
+    c.text(251, 232, "Rare → High", size=6.4, color=RED, italic=True)
+
+    c.text(210, 250, "Executed independently per (layer, scale) bank", size=6.2, color=MUTED, italic=True)
+
+    # Phase 1 -> Phase 2 handoffs directly from 12 Independent Memory Banks
+    c.arrow((290, 67), (314, 67), color=TEAL, lw=1.45, head=8.0)
+    c.text(302, 55, "Normal\nSFE", size=5.9, color=TEAL, bold=True,
+           bbox=dict(fc=OFFLINE_BG, ec="none", pad=0.6))
+
+    c.ortho_arrow([(290, 106), (303, 106), (303, 182), (314, 182)], color=BLACK, lw=1.45)
+    c.text(303, 144, "12 SFE\nmaps", size=6.0, color=BLACK, bold=True,
+           bbox=dict(fc="white", ec="none", pad=0.6))
+
+    # Normal Q95 Reference (inside Support Time enclosure)
+    c.text(353, 36, "Normal Q95 Ref.", size=7.6, color=BLACK, bold=True)
+    for lx, col, lbl in [(318, ORANGE, "L5"), (341, PLUM, "L11"), (366, TEAL, "L23")]:
+        c.line([(lx, 46), (lx + 5.5, 46)], color=col, lw=1.5, z=6)
+        c.text(lx + 7.5, 46, lbl, size=6.4, color=BLACK, ha="left")
+    draw_histograms(c, stats, 315, 93, 76, 38, aligned=False)
+    c.text(353, 102, "Mismatched scales", size=6.2, color=MUTED, italic=True)
+
+    c.arrow((353, 109), (353, 134), color=TEAL, lw=1.55, head=8.2)
+    c.text(359, 121, "÷ Q95", size=7.3, color=TEAL, bold=True, ha="left")
+
+    # (c) 3. Q95 Scaling (Query Time)
+    c.text(353, 143, "(c) 3. Q95 Scaling", size=7.8, color=BLACK, bold=True)
+    draw_histograms(c, stats, 315, 223, 76, 60, aligned=True)
+    c.text(353, 234, "Aligned (Q95 = 1)", size=7.2, color=BLACK, bold=True)
+    c.text(353, 245, "12 calibrated maps", size=6.3, color=MUTED, italic=True)
+
+    c.ortho_arrow([(393, 180), (402, 180), (402, 92), (410, 92)], color=BLACK, lw=1.4)
+
+    # Top-Right: (d) Layer Fusion (12 -> 4)
+    c.text(487, 34, "(d) Layer Fusion (12 → 4)", size=8.2, color=BLACK, bold=True)
+    layer_info = [("L5", ORANGE, 69, 0.9), ("L11", PLUM, 92, 1.5), ("L23", TEAL, 115, 1.5)]
+    for lbl, col, ly, lw_l in layer_info:
+        c.box(411, ly - 7.0, 24, 14, fc="white", ec=col, lw=1.05, z=4)
+        c.text(423, ly, lbl, size=7.4, color=BLACK, bold=True, z=6)
+        c.line([(435.5, ly), (446, 92)], color=col, lw=lw_l, z=5)
+
+    c.dot(451.5, 92, 5.8, "white", BLACK, 1.05, z=7)
+    c.text(451.5, 92.3, "+", size=9.6, color=BLACK, bold=True, z=8)
+    c.arrow((458, 92), (468, 92), color=BLACK, lw=1.2)
+
+    grid_pos = [(470, 46, 448), (519, 46, 672), (470, 90, 896), (519, 90, 1120)]
+    for gx, gy, r in grid_pos:
+        c.image(gx, gy, 43, 33, data[f"S_r{r}"], score=True, ec=BLACK, lw=0.7, z=4)
+        c.text(gx + 21.5, gy + 38.5, f"{r} px", size=6.4, color=BLACK)
+
+    c.arrow((488, 135), (488, 146), color=BLACK, lw=1.25, head=7.2)
+
+    # Compact Rank Aggregation (4 -> 1)
+    c.box(411, 147, 152, 26, fc="#F9FAFB", ec="#C6D1DC", lw=0.75, z=3)
+    c.text(418, 155.5, "Rank Agg. (4 → 1)", size=6.8, color=CHARCOAL, bold=True, ha="left")
+    c.text(418, 165.5, "Per-pixel sorted weights", size=5.8, color=MUTED, italic=True, ha="left")
+
+    pcts = ["6%", "15%", "27%", "52%"]
+    cols = ["#D6E6F5", "#9EC5E8", "#4D8DD1", BLUE]
+    mini_base = 164.5
+    c.line([(495, mini_base), (558, mini_base)], color=CHARCOAL, lw=0.65, z=5)
+    for j, (w_val, pct, col) in enumerate(zip(RANK_WEIGHTS, pcts, cols)):
+        bh = 2.0 + float(w_val) * 20.0
+        bx = 498 + j * 15.0
+        c.box(bx, mini_base - bh, 11.0, bh, fc=col, ec=BLACK, lw=0.55, z=5)
+        c.text(bx + 5.5, mini_base + 5.0, pct, size=5.3, color=CHARCOAL, bold=(j == 3))
+
+    c.arrow((488, 174), (488, 185), color=BLACK, lw=1.3, head=7.6)
+
+    # Bottom-Right: Anomaly Map (A_raw, no Region Correction) -> Top-1% mean -> Image Score
+    a_agg = data["A_raw"]
+    k = max(1, int(np.ceil(0.01 * a_agg.size)))
+    top1_score = float(np.mean(np.partition(a_agg.ravel(), -k)[-k:]))
+
+    c.image(411, 187, 70, 56, a_agg, score=True, ec=BLACK, lw=1.0, z=4)
+    c.text(446, 251.5, "Anomaly Map", size=7.8, bold=True)
+
+    c.arrow((483, 215), (507, 215), color=BLACK, lw=1.3)
+    c.text(495, 205.5, "Top-1%", size=6.9, color=BLACK, bold=True)
+    c.text(495, 223.5, "mean", size=6.5, color=CHARCOAL, italic=True)
+
+    c.box(509, 192, 54, 46, fc="white", ec=BLACK, lw=1.05, z=4)
+    c.text(536, 204.5, "Image Score", size=7.6, bold=True)
+    c.text(536, 223.5, f"{top1_score:.2f}", size=10.6, color=ORANGE, bold=True)
+    return top1_score
 
 
-def matching(c, data, stats):
-    c.title(2, 117, "b", "Query matching & calibration")
-    c.text(228, 117, "Per query", 7.8, BLUE, True)
-    c.line([(2, 128), (309, 128)], BLUE, .8)
-    c.image(2, 153, 50, data["rgb"])
-    c.text(27, 211, "Query", bold=True)
-    c.arrow((56, 174), (68, 174))
-    encoder(c, 90, 171, BLUE, PALE)
-    c.text(90, 211, "Shared ViT", bold=True)
-    c.text(90, 222, "4 resolutions", 7.5, GRAY)
-    c.arrow((113, 178), (122, 178))
-    # Direct hand-off from normal reference construction to query scoring.
-    for x in (180, 277):
-        c.box(x-3, 124, 6, 8, "white", "none", z=4)
-        c.arrow((x, 99), (x, 136), color=TEAL, width=1.15)
-    c.text(180, 145, "Pose-aware view selection", 8, TEAL, True)
-    for y, high in [(166, True), (197, False)]:
-        c.text(126, y, "High" if high else "Low", 7.6, INK, True, "left")
-        c.text(126, y+9, "mass", 7.5, GRAY, False, "left")
-        c.line([(153, y+4), (189, y+4)], BLUE, 2.5)
-        c.ax.plot(153, y+4, marker="D", color=BLUE, ms=5.2, zorder=8)
-        c.text(168, y-4, r"$d$", 9, BLUE)
-        if not high:
-            c.line([(189, y+4), (229, y+4)], ORANGE, 2.5)
-            c.text(214, y-4, "Penalty", 7.6, ORANGE, True)
-        for dx, dy, r in [(0, 0, 4.8), (7, -5, 3.1), (8, 4, 3.4)]:
-            c.dot(189+dx, y+4+dy, r if high else .47*r, TEAL, "white", .5)
-    c.text(180, 224, r"Saturated free energy $F_m$", 8.1, INK, True)
-    c.arrow((231, 178), (241, 178))
-    c.text(277, 145, r"$z_m=F_m\,/\,c_m$", 11, BLUE)
-    reference_scores(c, stats, 245, 196, 34, aligned=True)
-    c.text(277, 224, "Aligned scores", 8, INK, True)
-    c.arrow((305, 145), (318, 145), (318, 50), (326, 50), color=BLUE)
-    c.line([(332, 33), (328, 33), (328, 67), (332, 67)], BLUE, .8)
+def draw_bottom_legend(c: Canvas):
+    ym = 276.0
 
+    c.arrow((11, ym), (24, ym), color=TEAL, lw=1.5, head=6.2, z=6)
+    c.text(27.5, ym, "Support (offline)", size=6.9, color=TEAL, bold=True, ha="left")
 
-def fusion(c, data):
-    c.title(333, 8, "c", "Layer fusion")
-    c.text(518, 8, "12 → 4 maps", 8, BLUE, True, "right")
-    c.line([(333, 19), (518, 19)], BLUE, .85)
-    c.text(357, 27, "Weight", 7.5, BLUE, True)
-    for i, layer in enumerate(LAYERS):
-        y = 39+i*11
-        c.text(345, y, f"L{layer}", 7.5, GRAY, True, "right")
-        c.text(357, y, f"{LAYER_WEIGHTS[layer]:g}", 7.6, BLUE, True)
-    for j, r in enumerate(SCALES):
-        x = 384+j*38.4
-        c.text(x, 27, str(r), 7.7, INK, True)
-        for i in range(3):
-            y = 39+i*11
-            c.box(x-14, y-3.8, 20, 7.6, PALE if i == 0 else "#BDDAEF", BLUE, .55)
-            c.line([(x+6, y), (x+13, 50)], BLUE, .55 if i == 0 else 1.25)
-        c.dot(x+13, 50, 4.1, "white", BLUE, .8)
-        c.line([(x+10.5, 50), (x+15.5, 50)], BLUE, .8, z=8)
-        c.line([(x+13, 47.5), (x+13, 52.5)], BLUE, .8, z=8)
-        c.arrow((x+13, 54), (x+13, 68), (x, 68), (x, 76), color=BLUE, head=3.5)
-        c.image(x-18.5, 78, 37, data[f"S_r{r}"], score=True)
-    c.text(349, 93, r"$S_r$", 10, BLUE)
-    c.arrow((436, 111), (436, 119), color=BLUE, head=3.5)
+    c.arrow((94, ym), (107, ym), color=BLACK, lw=1.5, head=6.2, z=6)
+    c.text(110.5, ym, "Query (online)", size=6.9, color=BLACK, bold=True, ha="left")
 
+    c.snowflake(174, ym, r=3.4, color=BLUE, z=6)
+    c.text(180.5, ym, "Frozen", size=6.9, color=BLACK, ha="left")
 
-def rank_fusion(c, data):
-    c.title(333, 127, "d", "Pixel-wise rank fusion")
-    c.text(518, 127, "4 → 1 map", 8, BLUE, True, "right")
-    c.line([(333, 137), (518, 137)], BLUE, .85)
-    maps = np.array([data[f"S_r{r}"] for r in SCALES])
-    pixels = {}
-    for j, r in enumerate(SCALES):
-        c.text(354+22*j, 147, str(r), 7.4, GRAY, True)
-    for i, (name, (x, y)) in enumerate(POINTS.items()):
-        v = maps[:, y, x]
-        order = v.argsort()
-        weights = RANK_WEIGHTS[order.argsort()]
-        pixels[name] = {"xy_display": [x, y], "resolution_order_low_to_high":
-                        [SCALES[k] for k in order], "scores": v.tolist(),
-                        "rank_weights": weights.tolist()}
-        base = 172+i*26
-        c.dot(337, base-7, 5.2, BLUE)
-        c.text(337, base-7, name, 7.5, "white", True)
-        c.line([(345, base), (430, base)], RULE, .6)
-        for j, w in enumerate(weights):
-            h = w*34
-            c.box(347+22*j, base-h, 14, h, BLUE if j == order[-1] else SKY, "none")
-    c.text(386, 211, "Rank weights", 8, GRAY, True)
-    c.arrow((434, 175), (444, 175))
-    c.image(447, 146, 71, data["A_final"], score=True)
-    # P and Q are sampled before fusion. The markers on the map locate them.
-    for name, (px, py) in POINTS.items():
-        x, y = 447+(px+.5)*71/maps.shape[2], 146+(py+.5)*71/maps.shape[2]
-        dx, dy = (-8, -9) if name == "P" else (10, -9)
-        c.dot(x, y, 2.1, "none", INK, 1.7)
-        c.dot(x, y, 2.1, "none", "white", .95, 8)
-        c.line([(x+dx*.19, y+dy*.19), (x+dx, y+dy)], "white", .6, z=9)
-        c.dot(x+dx, y+dy, 5, BLUE, "white", .75, z=10)
-        c.text(x+dx, y+dy, name, 7.5, "white", True)
-    c.text(482, 213, r"Anomaly map $A$", 8, INK, True)
-    c.arrow((482, 219), (482, 227), color=GRAY, head=3.3)
-    c.text(481, 235, r"Image score $s$", 8, INK, True)
-    c.text(449, 224, "Top 1% mean", 7.5, GRAY)
-    c.ax.imshow(np.linspace(0, ZMAX, 256)[None, :], extent=(347, 403, 234, 229),
-                cmap="inferno", vmin=0, vmax=ZMAX, aspect="auto")
-    c.text(340, 231, "0", 7.5, GRAY)
-    c.text(413, 231, "2+", 7.5, GRAY)
-    return pixels
+    c.box(212, ym - 4.0, 13.5, 8.0, fc=TEAL_LIGHT, ec=TEAL, lw=0.8, z=5)
+    c.dot(216.5, ym, 2.0, TEAL, "none", 0, z=6)
+    c.dot(221.8, ym + 0.5, 1.1, TEAL, "none", 0, z=6)
+    c.text(229, ym, "Bank (dot=freq.)", size=6.9, color=BLACK, ha="left")
+
+    c.ax.plot(303, ym, marker="^", color=BLUE, mec=BLACK, mew=0.6, ms=5.2, zorder=6)
+    c.ax.plot(312.5, ym, marker="^", color=RED, mec=BLACK, mew=0.6, ms=5.2, zorder=6)
+    c.text(319.5, ym, "Query (norm./def.)", size=6.9, color=BLACK, ha="left")
+
+    c.arrow((399, ym), (412, ym), color=ORANGE, lw=1.6, head=6.2, z=6)
+    c.text(415.5, ym, "Rarity pen.", size=6.9, color=BLACK, ha="left")
+
+    cb_y = ym + 2.2
+    c.text(485, cb_y, "Low", size=6.4, color=CHARCOAL, ha="right")
+    c.ax.imshow(
+        np.linspace(0, ZMAX, 256)[None, :],
+        extent=(488, 543, cb_y + 3.0, cb_y - 3.0),
+        cmap="inferno", vmin=0, vmax=ZMAX, aspect="auto", zorder=5
+    )
+    c.box(488, cb_y - 3.0, 55, 6.0, fc="none", ec=BLACK, lw=0.6, z=6)
+    c.text(515.5, cb_y - 6.3, "Anomaly score", size=6.2, color=BLACK, ha="center")
+    c.text(546, cb_y, "High", size=6.4, color=CHARCOAL, ha="left")
 
 
 def main():
@@ -307,22 +458,27 @@ def main():
     parser.add_argument("--cache", type=Path, default=CACHE,
                         help="directory with the paired cache and stats")
     args = parser.parse_args()
+
     cache = args.cache / f"{SAMPLE}_cache.npz"
     records = args.cache / f"{SAMPLE}_stats.json"
     stats = json.loads(records.read_text())
+
     c = Canvas()
     with np.load(cache) as data:
-        support(c, data, stats)
-        matching(c, data, stats)
-        fusion(c, data)
-        pixels = rank_fusion(c, data)
+        top1_score = draw_diagram(c, data, stats)
+        draw_bottom_legend(c)
     c.validate_text_bounds()
+
     out = args.output
     out.parent.mkdir(parents=True, exist_ok=True)
     for fmt in ("pdf", "svg", "png"):
-        c.fig.savefig(out.with_suffix("." + fmt),
-                       dpi=450 if fmt == "png" else 300,
-                       facecolor="white", pad_inches=0)
+        c.fig.savefig(
+            out.with_suffix("." + fmt),
+            dpi=450 if fmt == "png" else 300,
+            facecolor="white",
+            pad_inches=0,
+        )
+
     metadata = {
         "method": "ScopeAD",
         "method_source": "sec_ko/3_method.tex",
@@ -330,28 +486,48 @@ def main():
         "width_inches": float(c.fig.get_figwidth()),
         "height_inches": float(c.fig.get_figheight()),
         "minimum_text_size_pt": min(t.get_fontsize() for t in c.labels),
-        "design": "normal reference fitting; 12 to 4 to 1 query maps; pixel and image outputs",
-        "display_points": pixels, "display_hw": stats["cache_hw"],
-        "layers": list(LAYERS), "scales": list(SCALES), "bank_count": len(LAYERS)*len(SCALES),
+        "design": "memory-bank-centric 2-phase overview with offline support enclosure, magnified 1-NN -> +SFE inset, Q95 scaling, layer fusion, compact rank aggregation, and no region correction",
+        "display_hw": stats["cache_hw"],
+        "layers": list(LAYERS),
+        "scales": list(SCALES),
+        "bank_count": len(LAYERS) * len(SCALES),
         "calibration": "Normal SFE Q95 per bank; LSO for N>1 and LNO for N=1",
-        "font": FONT, "layer_weights": LAYER_WEIGHTS,
+        "font": FONT,
+        "layer_weights": LAYER_WEIGHTS,
         "aggregation_order": "layer fusion -> bilinear resize -> pixelwise ascending sort -> rank-weighted sum",
         "scale_rank_weights": RANK_WEIGHTS.tolist(),
-        "output": "A_raw -> Q99 8-connected component maxima -> A_final -> top-1% mean",
-        "score_source": "Rank examples from displayed S_r grids; no new inference",
+        "output": "A_agg (A_raw, no region correction) -> top-1% pixel mean image score",
+        "displayed_image_score": round(top1_score, 4),
         "ground_truth_use": "none",
-        "display_range": [0, ZMAX], "layer_maps_and_histogram": "schematic grid; L11 and L23, 672 px, empirical profiles normalized by peak",
-        "illustrations": "support fan angles, patch grids, prototype areas and SFE distances are schematic",
-        "evidence": {k: stats[k] for k in ("dataset", "class", "shots", "seed", "support_files",
-            "query", "native_hw", "image_score", "rot_gate_open", "active_rot_views_per_source")},
-        "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (cache, records)},
+        "display_range": [0, ZMAX],
+        "layer_maps_and_histogram": "12 independent banks; L5/L11/L23 at 672 px empirical LSO histograms normalized by peak",
+        "illustrations": "support view angles, patch grids, prototype areas, and 1-NN/SFE distances are schematic",
+        "evidence": {
+            k: stats[k]
+            for k in (
+                "dataset",
+                "class",
+                "shots",
+                "seed",
+                "support_files",
+                "query",
+                "native_hw",
+                "image_score",
+                "rot_gate_open",
+                "active_rot_views_per_source",
+            )
+        },
+        "source_sha256": {
+            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (cache, records)
+        },
     }
     out.with_suffix(".meta.json").write_text(json.dumps(metadata, indent=2) + "\n")
     if args.sync_paper:
         for ext in (".pdf", ".meta.json"):
             shutil.copyfile(out.with_suffix(ext), FIGURES / OUT.with_suffix(ext).name)
     plt.close(c.fig)
-    print(out)
+    print(f"Synced {out} (font={FONT}, top1_score={top1_score:.2f})")
 
 
 if __name__ == "__main__":

@@ -2,60 +2,10 @@
   "method": "ScopeAD",
   "method_source": "sec_ko/3_method.tex",
   "generator": "draw_overview_submission.py",
-  "width_inches": 7.222222222222222,
-  "height_inches": 3.388888888888889,
-  "minimum_text_size_pt": 7.4,
-  "design": "normal reference fitting; 12 to 4 to 1 query maps; pixel and image outputs",
-  "display_points": {
-    "P": {
-      "xy_display": [
-        131,
-        373
-      ],
-      "resolution_order_low_to_high": [
-        1120,
-        896,
-        448,
-        672
-      ],
-      "scores": [
-        1.6892653703689575,
-        1.8191864490509033,
-        1.0746105909347534,
-        1.0622789859771729
-      ],
-      "rank_weights": [
-        0.2708333333333333,
-        0.5208333333333334,
-        0.14583333333333334,
-        0.0625
-      ]
-    },
-    "Q": {
-      "xy_display": [
-        274,
-        203
-      ],
-      "resolution_order_low_to_high": [
-        448,
-        896,
-        672,
-        1120
-      ],
-      "scores": [
-        1.0023001432418823,
-        1.2335673570632935,
-        1.1660399436950684,
-        1.606147050857544
-      ],
-      "rank_weights": [
-        0.0625,
-        0.2708333333333333,
-        0.14583333333333334,
-        0.5208333333333334
-      ]
-    }
-  },
+  "width_inches": 7.972222222222222,
+  "height_inches": 4.041666666666667,
+  "minimum_text_size_pt": 5.3,
+  "design": "memory-bank-centric 2-phase overview with offline support enclosure, magnified 1-NN -> +SFE inset, Q95 scaling, layer fusion, compact rank aggregation, and no region correction",
   "display_hw": [
     502,
     600
@@ -86,15 +36,15 @@
     0.2708333333333333,
     0.5208333333333334
   ],
-  "output": "A_raw -> Q99 8-connected component maxima -> A_final -> top-1% mean",
-  "score_source": "Rank examples from displayed S_r grids; no new inference",
+  "output": "A_agg (A_raw, no region correction) -> top-1% pixel mean image score",
+  "displayed_image_score": 1.7662,
   "ground_truth_use": "none",
   "display_range": [
     0,
     2.0
   ],
-  "layer_maps_and_histogram": "schematic grid; L11 and L23, 672 px, empirical profiles normalized by peak",
-  "illustrations": "support fan angles, patch grids, prototype areas and SFE distances are schematic",
+  "layer_maps_and_histogram": "12 independent banks; L5/L11/L23 at 672 px empirical LSO histograms normalized by peak",
+  "illustrations": "support view angles, patch grids, prototype areas, and 1-NN/SFE distances are schematic",
   "evidence": {
     "dataset": "MVTec AD 2",
     "class": "walnuts",
